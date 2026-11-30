@@ -245,7 +245,10 @@ tr[data-href] { cursor: pointer; }
 .wa > turbo-frame, .wa-frame { display: contents; }
 /* O turbo_stream_from vira um elemento vazio que, dentro do frame com display: contents, ocuparia uma coluna do grid. */
 .wa turbo-cable-stream-source { display: none; }
-.wa .card.list, .wa .card.conv, .wa .card.panel { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.wa .card.list, .wa .card.conv, .wa .card.panel { display: flex; flex-direction: column; min-height: 0; overflow: hidden; position: relative; }
+/* Âncora dos .sr-only (position: absolute): sem ancestral posicionado eles escapam do overflow das
+   colunas e esticam a página pela posição que teriam lá embaixo da lista, e a tela rola para o vazio. */
+.wa .col-body, .thread-wrap { position: relative; }
 .wa .conv-empty { grid-column: span 2; justify-content: center; }
 .wa .col-head { padding: 14px 16px; border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 10px; }
 .wa .col-body { flex: 1; min-height: 0; overflow-y: auto; display: block; }

@@ -14,6 +14,16 @@ export default class extends Controller {
   static values = { readUrl: String }
 
   connect() {
+    // "Preso ao fim": medido na rolagem, antes de a mensagem nova entrar. Medir depois falha
+    // quando a mensagem é maior que NEAR_BOTTOM (texto longo, imagem, separador de dia).
+    this.stuck = true
+    this.onScroll = () => { this.stuck = this.nearBottom }
+    this.scrollerTarget.addEventListener("scroll", this.onScroll, { passive: true })
+    // Conteúdo que cresce depois (imagem carregando, mensagem nova) ou área que encolhe (campo de
+    // envio maior): se estava no fim, continua no fim.
+    this.resizer = new ResizeObserver(() => { if (this.stuck) this.toBottom() })
+    this.resizer.observe(this.threadTarget)
+    this.resizer.observe(this.scrollerTarget)
     this.toBottom()
     this.seen = new Set([ ...this.threadTarget.querySelectorAll(".msg-row") ].map((row) => row.id))
     this.observer = new MutationObserver((mutations) => this.added(mutations))
@@ -32,6 +42,8 @@ export default class extends Controller {
 
   disconnect() {
     this.observer.disconnect()
+    this.resizer.disconnect()
+    this.scrollerTarget.removeEventListener("scroll", this.onScroll)
     document.removeEventListener("visibilitychange", this.onVisible)
     this.element.removeEventListener("turbo:before-frame-render", this.beforeOlder)
     this.element.removeEventListener("turbo:frame-render", this.afterOlder)
@@ -47,7 +59,8 @@ export default class extends Controller {
     if (!rows.length) return
 
     const ownMessage = rows.some((row) => row.querySelector(".msg.out"))
-    if (ownMessage || this.nearBottom) this.toBottom()
+    if (ownMessage) this.stuck = true
+    if (this.stuck) this.toBottom()
     if (rows.some((row) => row.querySelector(".msg.client"))) {
       this.unread = true
       if (document.visibilityState === "visible") this.markRead()
