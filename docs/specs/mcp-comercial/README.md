@@ -29,8 +29,8 @@ Cada chamada de tool roda **como um usuário real**: o token resolve o `User`, q
 
 | Tool | O que faz |
 | --- | --- |
-| `buscar_leads` | Filtros: termo, status, origem, responsável, só abertos e `com_resposta_whatsapp_desde` (abaixo) |
-| `ver_lead` | Dados, interações, oportunidades e propostas. Com leitura na área WhatsApp: `janela_whatsapp_aberta_ate` no topo (quando a janela de 24h está aberta) e, em cada interação "Conversa do dia", as `mensagens` daquele dia no formato do `ver_conversa_whatsapp` (as 30 mais recentes do lead, somando os dias; `mensagens_omitidas` conta as do dia que ficaram de fora) |
+| `buscar_leads` | Filtros: termo, status, origem, responsável, só abertos, `nota_dor_minima` (1 a 4) e `com_resposta_whatsapp_desde` (abaixo). Cada lead traz `sinais_dor` e `nota_dor` (abaixo) |
+| `ver_lead` | Dados (com `sinais_dor` e `nota_dor`), interações, oportunidades e propostas. Com leitura na área WhatsApp: `janela_whatsapp_aberta_ate` no topo (quando a janela de 24h está aberta) e, em cada interação "Conversa do dia", as `mensagens` daquele dia no formato do `ver_conversa_whatsapp` (as 30 mais recentes do lead, somando os dias; `mensagens_omitidas` conta as do dia que ficaram de fora) |
 | `ver_conversa_whatsapp` | Mensagens do WhatsApp do lead em ordem cronológica e a janela de 24h (abaixo). Exige leitura na área WhatsApp |
 | `pipeline` | Leads e oportunidades por etapa, com quantidade e valor estimado |
 | `proximos_passos` | Mesma lista da tela Comercial → Próximos passos: leads e oportunidades em aberto pela data e hora do próximo passo, do mais antigo ao mais novo. Parâmetros: `de`/`ate` (só a data = o dia inteiro), `incluir_atrasados` (padrão true, entram mesmo antes de `de`), `incluir_sem_data` (padrão false), `tipo` (lead/oportunidade/todos) e `limite` (padrão 50, até 200). Cada item: `tipo`, `id`, `nome`, `empresa`, `acao`, `quando` (ISO 8601, -03:00), `atrasado`, `grupo`, `status`, `whatsapp`, `link` e `ultima_interacao` (data, tipo e texto curto). As instruções do servidor pedem para chamar no começo de cada sessão comercial |
@@ -44,12 +44,14 @@ Leitura do WhatsApp (`Mcp::Tools::WhatsappData` dá o formato às duas tools):
 - **`com_resposta_whatsapp_desde`** no `buscar_leads`: só os leads com mensagem recebida (sem reação nem aviso do sistema) a partir do início do dia, numa conversa ligada a eles. Cada lead traz `respostas_whatsapp` (quantas no período) e `ultima_resposta_whatsapp` (`horario` e `texto`). Exige leitura na área WhatsApp.
 - **IA ou automática**: a Meta não marca, nos webhooks `messages` e `smb_message_echoes`, se a mensagem saiu de IA ou de resposta automática do app (saudação, ausência, Business AI). Não há campo para gravar; o payload inteiro fica em `raw_payload`, para preencher depois se a Meta passar a mandar. A `origem` separa o que saiu do Admin (inclusive pelo `enviar_whatsapp`) do que saiu do celular.
 
+Sinais de dor (RF 6) em todo lead devolvido: `sinais_dor` com os quatro booleanos (`responde_devagar`, `perguntas_repetidas`, `tarefa_manual`, `processo_manual`) e `nota_dor`, a quantidade marcada (0 a 4). O Claude marca os sinais pelo `atualizar_lead` (ou `criar_leads`) a partir das conversas e usa `nota_dor_minima` no `buscar_leads` para priorizar.
+
 ### Escrita
 
 | Tool | O que faz |
 | --- | --- |
 | `criar_leads` | Lote, com checagem de duplicados e modo `simular`. Substituiu a skill `adicionar-leads`, removida depois do conector em produção |
-| `atualizar_lead` | Dados e próximo passo. `proximo_passo_em` em `AAAA-MM-DDTHH:MM` (Brasília); só a data vale às 09:00, como em `criar_leads`, `criar_oportunidade` e `atualizar_oportunidade` |
+| `atualizar_lead` | Dados, sinais de dor e próximo passo. Os sinais vão como booleanos soltos (`responde_devagar`, `perguntas_repetidas`, `tarefa_manual`, `processo_manual`); só os enviados mudam. `proximo_passo_em` em `AAAA-MM-DDTHH:MM` (Brasília); só a data vale às 09:00, como em `criar_leads`, `criar_oportunidade` e `atualizar_oportunidade` |
 | `mover_lead` | Novo → Contato realizado → Qualificado |
 | `converter_lead` | Via `LeadConversion` |
 | `criar_oportunidade` / `atualizar_oportunidade` | Criação e alteração de valor, probabilidade, previsão, próximo passo |

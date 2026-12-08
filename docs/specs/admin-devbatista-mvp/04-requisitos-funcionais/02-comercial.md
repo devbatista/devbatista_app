@@ -6,6 +6,12 @@
    - Origem obrigatória entre: WhatsApp, Indicação, Site, Diagnóstico, Meta Ads, Google Ads, LinkedIn, Outbound, Outros.
    - Data de entrada preenchida automaticamente.
    - Os formulários do site (Diagnóstico Tecnológico, e-book e contato) chegam como leads pelo webhook `/webhooks/site-leads`. Ver [Leads do site](../../leads-do-site/README.md).
+   - Qualificação pelos sinais de dor, quatro marcações editáveis na ficha (card "Sinais de dor") e no formulário:
+     - **Responde devagar**: demora para responder no WhatsApp ou atende só em horário comercial.
+     - **Perguntas repetidas**: recebe muitas perguntas iguais (preço, horário, documentos, status).
+     - **Tarefa manual**: a equipe gasta horas por semana com planilha, e-mail ou digitação.
+     - **Processo manual**: faz agendamento, orçamento ou cobrança manual.
+   - A nota de dor é a quantidade de sinais marcados (0 a 4). Aparece na ficha e na listagem, que filtra por nota mínima e ordena por "Maior dor". Na ficha, os sinais são editáveis enquanto o lead está em aberto.
 7. **Pipeline.** Como comercial, quero um quadro kanban com 7 etapas para arrastar os negócios entre elas.
    - Etapas: Novo Lead, Contato Realizado, Qualificado, Reunião, Proposta, Negociação, Fechado.
    - Perdido pode ser marcado em qualquer etapa aberta e exige motivo da perda.
