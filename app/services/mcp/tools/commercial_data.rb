@@ -3,11 +3,17 @@
 module Mcp
   module Tools
     module CommercialData
+      # Sinais de dor do lead (Lead::PAIN_SIGNALS): campo da tool → atributo do model.
+      PAIN_FIELDS = {
+        responde_devagar: :slow_response, perguntas_repetidas: :repeated_questions,
+        tarefa_manual: :manual_tasks, processo_manual: :manual_process
+      }.freeze
+
       # Campo da tool → atributo do model, nas tools que criam ou alteram.
       LEAD_FIELDS = {
         nome: :name, empresa: :company_name, email: :email, telefone: :phone, whatsapp: :whatsapp, origem: :origin,
         servico_id: :service_id, responsavel_id: :user_id, entrada: :entered_on, observacoes: :notes,
-        proximo_passo: :next_step, proximo_passo_em: :next_step_on
+        proximo_passo: :next_step, proximo_passo_em: :next_step_on, **PAIN_FIELDS
       }.freeze
 
       OPPORTUNITY_FIELDS = {
@@ -32,7 +38,10 @@ module Mcp
         servico_id: TEXT.merge(description: "Serviço de interesse (opcoes_comerciais); vazio = a definir"),
         responsavel_id: { type: "string", description: "Usuário responsável (opcoes_comerciais); padrão: você" },
         entrada: DATE.merge(description: "Data de entrada, AAAA-MM-DD; padrão: hoje"),
-        observacoes: TEXT, proximo_passo: TEXT, proximo_passo_em: NEXT_STEP_AT
+        observacoes: TEXT, proximo_passo: TEXT, proximo_passo_em: NEXT_STEP_AT,
+        **PAIN_FIELDS.transform_values do |attribute|
+          { type: "boolean", description: "Sinal de dor: #{Lead::PAIN_SIGNALS.fetch(attribute.to_s).downcase_first}" }
+        end
       }.freeze
 
       OPPORTUNITY_PROPERTIES = {
@@ -70,7 +79,9 @@ module Mcp
           whatsapp: lead.whatsapp, origem: lead.origin, origem_rotulo: lead.origin_label,
           status: lead.status, status_rotulo: lead.status_label, servico: lead.service&.name,
           responsavel: lead.user.name, entrada: lead.entered_on,
-          proximo_passo: lead.next_step, proximo_passo_em: iso_time(lead.next_step_on), link: link(:lead, lead)
+          proximo_passo: lead.next_step, proximo_passo_em: iso_time(lead.next_step_on),
+          sinais_dor: PAIN_FIELDS.transform_values { |attribute| lead[attribute] }, nota_dor: lead.pain_score,
+          link: link(:lead, lead)
         }
       end
 

@@ -34,6 +34,21 @@ RSpec.describe "Tools de leitura do MCP" do
       create(:lead, name: "De outro")
       expect(tool_data(described_class, dono)["leads"].pluck("nome")).to eq([ "Meu" ])
     end
+
+    it "traz os sinais de dor e a nota, e filtra por nota mínima" do
+      create(:lead, name: "Sem dor")
+      create(:lead, name: "Dor dois", slow_response: true, manual_tasks: true)
+      create(:lead, name: "Dor três", repeated_questions: true, manual_tasks: true, manual_process: true)
+
+      data = tool_data(described_class, admin, nota_dor_minima: 2)
+      expect(data["leads"].pluck("nome")).to contain_exactly("Dor dois", "Dor três")
+      expect(data["leads"].find { |lead| lead["nome"] == "Dor dois" }).to include(
+        "nota_dor" => 2,
+        "sinais_dor" => { "responde_devagar" => true, "perguntas_repetidas" => false, "tarefa_manual" => true, "processo_manual" => false }
+      )
+      expect(tool_data(described_class, admin, nota_dor_minima: 3)["leads"].pluck("nome")).to eq([ "Dor três" ])
+      expect(tool_data(described_class, admin)["leads"].find { |lead| lead["nome"] == "Sem dor" }).to include("nota_dor" => 0)
+    end
   end
 
   describe Mcp::Tools::VerLead do
@@ -48,6 +63,15 @@ RSpec.describe "Tools de leitura do MCP" do
       expect(data["interacoes"].first).to include("tipo" => "call", "notas" => "Ligou pedindo orçamento")
       expect(data["oportunidades"].pluck("titulo")).to eq([ "Site novo" ])
       expect(data["propostas"].pluck("titulo")).to eq([ "Proposta do site" ])
+    end
+
+    it "traz os sinais de dor e a nota" do
+      lead = create(:lead, repeated_questions: true, manual_process: true)
+      data = tool_data(described_class, admin, id: lead.id)
+      expect(data).to include(
+        "nota_dor" => 2,
+        "sinais_dor" => { "responde_devagar" => false, "perguntas_repetidas" => true, "tarefa_manual" => false, "processo_manual" => true }
+      )
     end
   end
 

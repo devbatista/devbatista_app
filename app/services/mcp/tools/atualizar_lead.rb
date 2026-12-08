@@ -7,7 +7,8 @@ module Mcp
       title "Atualizar lead"
       description <<~TEXT.squish
         Altera dados de um lead: só os campos enviados mudam; null limpa o campo. observacoes substitui o texto
-        inteiro (para registrar uma conversa, prefira registrar_interacao). Para mudar o status use mover_lead,
+        inteiro (para registrar uma conversa, prefira registrar_interacao). Os sinais de dor (responde_devagar,
+        perguntas_repetidas, tarefa_manual, processo_manual) são true ou false e formam a nota_dor. Para mudar o status use mover_lead,
         marcar_perdido ou converter_lead.
       TEXT
       writes

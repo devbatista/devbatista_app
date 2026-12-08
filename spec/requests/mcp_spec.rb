@@ -55,6 +55,21 @@ RSpec.describe "Servidor MCP" do
     expect(AuditLog.where(auditable: lead, action: "status_change").sole).to have_attributes(user: admin, ip_address: "mcp:127.0.0.1")
   end
 
+  it "aceita os sinais de dor no atualizar_lead e recusa valor que não seja booleano pelo schema" do
+    lead = create(:lead)
+    mcp("tools/call", { name: "atualizar_lead", arguments: { id: lead.id, processo_manual: true, responde_devagar: true } })
+    expect(tool_result["isError"]).to be(false)
+    expect(JSON.parse(tool_result.dig("content", 0, "text"))).to include("nota_dor" => 2)
+    expect(lead.reload).to have_attributes(manual_process: true, slow_response: true)
+
+    mcp("tools/call", { name: "atualizar_lead", arguments: { id: lead.id, tarefa_manual: "sim" } })
+    expect(tool_result["isError"]).to be(true)
+    expect(lead.reload.manual_tasks).to be(false)
+
+    mcp("tools/call", { name: "buscar_leads", arguments: { nota_dor_minima: 5 } })
+    expect(tool_result["isError"]).to be(true)
+  end
+
   it "recusa argumento desconhecido com mensagem de erro, sem quebrar" do
     mcp("tools/call", { name: "buscar_leads", arguments: { cor: "azul" } })
     expect(tool_result["isError"]).to be(true)
