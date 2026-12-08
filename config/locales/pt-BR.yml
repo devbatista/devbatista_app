@@ -228,6 +228,10 @@ pt-BR:
         lost_reason: Motivo da perda
         lost_details: Detalhes da perda
         company: Empresa
+        slow_response: Responde devagar
+        repeated_questions: Perguntas repetidas
+        manual_tasks: Tarefa manual
+        manual_process: Processo manual
       opportunity:
         title: Negócio
         lead: Lead

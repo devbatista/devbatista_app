@@ -15,6 +15,17 @@ class Lead < ApplicationRecord
 
   OPEN_STATUSES = %w[new contacted qualified].freeze
 
+  # Sinais de dor (RF 6): o que qualifica o lead para atendimento e automação com IA.
+  # Rótulo na locale (human_attribute_name); aqui, a explicação mostrada na ficha.
+  PAIN_SIGNALS = {
+    "slow_response" => "Demora para responder no WhatsApp ou atende só em horário comercial",
+    "repeated_questions" => "Recebe muitas perguntas iguais: preço, horário, documentos, status",
+    "manual_tasks" => "A equipe gasta horas por semana com planilha, e-mail ou digitação",
+    "manual_process" => "Faz agendamento, orçamento ou cobrança manual"
+  }.freeze
+  # Nota de dor em SQL (0 a 4), para filtrar e ordenar a listagem.
+  PAIN_SCORE_SQL = PAIN_SIGNALS.keys.map { |signal| "leads.#{signal}::int" }.join(" + ").freeze
+
   belongs_to :service, optional: true
   belongs_to :user
   belongs_to :company, optional: true
@@ -35,6 +46,8 @@ class Lead < ApplicationRecord
     like = "%#{sanitize_sql_like(term.to_s.strip)}%"
     where("unaccent(leads.name) ILIKE unaccent(:q) OR unaccent(leads.company_name) ILIKE unaccent(:q) OR leads.email ILIKE :q", q: like)
   }
+  scope :min_pain_score, ->(score) { where("#{PAIN_SCORE_SQL} >= ?", score.to_i) }
+  scope :by_pain_score, -> { order(Arel.sql("#{PAIN_SCORE_SQL} DESC")) }
   # Busca do WhatsApp (Vincular e Iniciar conversa): a de cima e, a partir de 4 dígitos, o telefone.
   scope :whatsapp_search, lambda { |term|
     digits = term.to_s.gsub(/\D/, "")
@@ -44,6 +57,11 @@ class Lead < ApplicationRecord
 
   def lost? = status_lost?
   def open? = status.in?(OPEN_STATUSES)
+
+  # Quantos sinais de dor estão marcados (0 a 4).
+  def pain_score
+    PAIN_SIGNALS.keys.count { |signal| self[signal] }
+  end
 
   def display_name
     company_name.presence || name

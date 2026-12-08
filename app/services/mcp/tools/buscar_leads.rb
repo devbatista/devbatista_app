@@ -8,7 +8,8 @@ module Mcp
       title "Buscar leads"
       description <<~TEXT.squish
         Lista leads do Comercial, dos mais recentes para os mais antigos. Filtra por termo (nome, empresa
-        ou e-mail), status, origem e responsável. Com com_resposta_whatsapp_desde, só os leads que mandaram
+        ou e-mail), status, origem, responsável e nota de dor mínima. Cada lead traz os sinais de dor
+        (sinais_dor) e a nota_dor, de 0 a 4. Com com_resposta_whatsapp_desde, só os leads que mandaram
         mensagem no WhatsApp a partir do dia, com a última mensagem recebida. Use ver_lead para o histórico
         completo de um lead e ver_conversa_whatsapp para a conversa.
       TEXT
@@ -20,6 +21,8 @@ module Mcp
           origem: { type: "string", enum: Lead::ORIGIN_LABELS.keys },
           responsavel_id: { type: "string", description: "Id do usuário responsável (ver opcoes_comerciais)" },
           so_abertos: { type: "boolean", description: "Só Novo Lead, Contato Realizado e Qualificado" },
+          nota_dor_minima: { type: "integer", minimum: 1, maximum: Lead::PAIN_SIGNALS.size,
+                             description: "Só os leads com ao menos esta quantidade de sinais de dor marcados" },
           com_resposta_whatsapp_desde: { type: "string", format: "date",
                                          description: "AAAA-MM-DD: só os leads que mandaram mensagem no WhatsApp a partir deste dia" },
           **PAGINATION
@@ -27,8 +30,8 @@ module Mcp
         additionalProperties: false
       )
 
-      def execute(termo: nil, status: nil, origem: nil, responsavel_id: nil, so_abertos: false, com_resposta_whatsapp_desde: nil,
-                  pagina: nil, por_pagina: nil)
+      def execute(termo: nil, status: nil, origem: nil, responsavel_id: nil, so_abertos: false, nota_dor_minima: nil,
+                  com_resposta_whatsapp_desde: nil, pagina: nil, por_pagina: nil)
         authorize(Lead, :index?)
         scope = policy_scope(Lead).includes(:service, :user).order(entered_on: :desc, created_at: :desc)
         scope = scope.search(termo) if termo.present?
@@ -36,6 +39,7 @@ module Mcp
         scope = scope.where(origin: origem) if origem
         scope = scope.where(user_id: responsavel_id) if responsavel_id.present?
         scope = scope.open if so_abertos
+        scope = scope.min_pain_score(nota_dor_minima) if nota_dor_minima
         replies = whatsapp_replies(com_resposta_whatsapp_desde) if com_resposta_whatsapp_desde.present?
         scope = scope.where(id: replies.select("whatsapp_conversations.lead_id")) if replies
         leads, pager = paginate(scope, pagina, por_pagina)

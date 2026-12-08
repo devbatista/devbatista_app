@@ -56,6 +56,7 @@
         <div><dt>Data de entrada</dt><dd class="mono"><%= date_br(@lead.entered_on) %></dd></div>
       </dl>
     </section>
+    <%= render "pain_signals", lead: @lead, editable: @lead.open? && policy(@lead).update? %>
     <section class="card">
       <div class="card-head"><h2>Próximo passo</h2></div>
       <div class="card-body"><% if @lead.next_step.present? %><b class="strong"><%= @lead.next_step %></b><span class="cell-sub"><%= @lead.next_step_on ? "em #{datetime_br(@lead.next_step_on)}" : "sem data" %></span><% else %><span class="caption">Nenhum próximo passo definido.</span><% end %>

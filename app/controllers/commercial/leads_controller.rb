@@ -13,9 +13,11 @@ module Commercial
       scope = scope.where(user_id: params[:responsavel]) if params[:responsavel].present?
       scope = scope.where(entered_on: period_range) if params[:periodo].present?
       scope = scope.search(params[:q]) if params[:q].present?
+      scope = scope.min_pain_score(params[:dor_minima]) if params[:dor_minima].to_i.between?(1, Lead::PAIN_SIGNALS.size)
       scope = apply_sort(scope, {
         "entrada" => [ "Entrada mais recente", ->(s) { s.order(entered_on: :desc, created_at: :desc) } ],
-        "nome" => [ "Nome (A–Z)", ->(s) { s.order(:name) } ]
+        "nome" => [ "Nome (A–Z)", ->(s) { s.order(:name) } ],
+        "dor" => [ "Maior dor", ->(s) { s.by_pain_score.order(entered_on: :desc, created_at: :desc) } ]
       })
       @leads, @pager = paginate(scope)
       @users = User.active.by_name
@@ -74,7 +76,8 @@ module Commercial
     end
 
     def lead_params
-      permitted = %i[name company_name phone whatsapp email origin service_id user_id entered_on notes next_step next_step_on]
+      permitted = %i[name company_name phone whatsapp email origin service_id user_id entered_on notes next_step next_step_on] +
+                  Lead::PAIN_SIGNALS.keys.map(&:to_sym)
       permitted << :status if @lead.nil? || @lead.open?
       params.expect(lead: permitted).tap { |p| p.delete(:status) unless p[:status].in?(Lead::OPEN_STATUSES) }
     end

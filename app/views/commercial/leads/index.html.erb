@@ -43,13 +43,16 @@
   <%= select_tag :responsavel, options_from_collection_for_select(@users, :id, :name, params[:responsavel]), include_blank: "Todos os responsáveis", class: "select", id: "f-resp", onchange: "this.form.requestSubmit()" %>
   <label class="sr-only" for="f-periodo">Período de entrada</label>
   <%= select_tag :periodo, options_for_select([ [ "Este mês", "mes" ], [ "Últimos 30 dias", "30d" ], [ "Últimos 90 dias", "90d" ] ], params[:periodo]), include_blank: "Qualquer data", class: "select", id: "f-periodo", onchange: "this.form.requestSubmit()" %>
+  <label class="sr-only" for="f-dor">Nota de dor mínima</label>
+  <%= select_tag :dor_minima, options_for_select((1..Lead::PAIN_SIGNALS.size).map { |n| [ n == Lead::PAIN_SIGNALS.size ? "Dor #{n}/#{n}" : "Dor #{n}+", n ] }, params[:dor_minima]), include_blank: "Qualquer dor", class: "select", id: "f-dor", onchange: "this.form.requestSubmit()" %>
+  <%= render "shared/sort_select" %>
 <% end %>
 
 <section class="card" aria-label="Lista de leads">
   <% if @leads.any? %>
     <div class="table-wrap">
       <table class="table cards">
-        <thead><tr><th>Nome</th><th>Contato</th><th>Origem</th><th>Serviço de interesse</th><th>Status</th><th>Entrada</th></tr></thead>
+        <thead><tr><th>Nome</th><th>Contato</th><th>Origem</th><th>Serviço de interesse</th><th>Status</th><th>Dor</th><th>Entrada</th></tr></thead>
         <tbody>
           <% @leads.each do |lead| %>
             <tr data-href="<%= lead_path(lead) %>" class="<%= 'inactive' if lead.status_lost? %>">
@@ -58,6 +61,7 @@
               <td data-label="Origem"><%= status_badge(lead.origin_label, "mute") %></td>
               <td data-label="Serviço de interesse"><%= lead.service&.name || "—" %></td>
               <td data-label="Status"><%= status_badge(lead.status_label, { "new" => "info", "contacted" => "blue", "qualified" => "good", "converted" => "good", "lost" => "crit" }[lead.status]) %><% if lead.status_lost? %><span class="cell-sub"><%= lead.lost_reason %></span><% end %></td>
+              <td data-label="Dor"><%= pain_score_badge(lead) %></td>
               <td data-label="Entrada" class="mono nowrap"><%= date_br(lead.entered_on) %><span class="cell-sub"><%= lead.user.first_name %></span></td>
             </tr>
           <% end %>

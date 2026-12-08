@@ -188,7 +188,7 @@ RSpec.describe "Operação" do
     it "avisa o responsável pela tarefa atrasada (ou o do projeto, se não houver)" do
       dev = create(:user, :desenvolvedor)
       owner = create(:user, :desenvolvedor)
-      project = create(:project, user: owner, due_date: today + 30)
+      project = create(:project, user: owner, start_date: today - 30, due_date: today + 30)
       with_user = create(:task, project: project, user: dev, title: "Fechamento de estoque", due_on: today - 6)
       without = create(:task, project: project, due_on: today - 1)
       create(:task, project: project, due_on: today - 1, status: "done")

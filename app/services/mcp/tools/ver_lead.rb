@@ -10,7 +10,7 @@ module Mcp
       tool_name "ver_lead"
       title "Ver lead"
       description <<~TEXT.squish
-        Ficha completa de um lead: dados, observações, interações registradas, oportunidades e propostas.
+        Ficha completa de um lead: dados, sinais de dor (sinais_dor e nota_dor, de 0 a 4), observações, interações registradas, oportunidades e propostas.
       TEXT
       read_only
       input_schema(properties: { id: { type: "string", description: "Id do lead" } }, required: [ "id" ], additionalProperties: false)

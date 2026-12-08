@@ -62,6 +62,19 @@ RSpec.describe "Tools de escrita do MCP" do
     it "pede ao menos um campo" do
       expect(error_text(described_class, admin, id: create(:lead).id)).to eq("Envie ao menos um campo para alterar.")
     end
+
+    it "marca e desmarca os sinais de dor e devolve a nota nova" do
+      lead = create(:lead, manual_tasks: true)
+      data = tool_data(described_class, admin, id: lead.id, responde_devagar: true, perguntas_repetidas: true, tarefa_manual: false)
+      expect(lead.reload).to have_attributes(slow_response: true, repeated_questions: true, manual_tasks: false, manual_process: false)
+      expect(data).to include("nota_dor" => 2, "sinais_dor" => include("responde_devagar" => true, "tarefa_manual" => false))
+    end
+
+    it "não deixa quem só lê o comercial marcar sinais de dor" do
+      lead = create(:lead)
+      expect(error_text(described_class, leitor, id: lead.id, responde_devagar: true)).to eq("Sem permissão para esta ação.")
+      expect(lead.reload.pain_score).to eq(0)
+    end
   end
 
   describe Mcp::Tools::MoverLead do

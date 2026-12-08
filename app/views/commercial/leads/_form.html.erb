@@ -20,6 +20,10 @@
         <div class="field"><%= f.label :next_step_on, "Próximo passo em" %><%= f.datetime_local_field :next_step_on, class: "input" %><span class="hint">Data e hora, horário de Brasília</span></div>
         <div class="field full"><%= f.label :next_step, "Próximo passo" %><%= f.text_field :next_step, class: "input", placeholder: "Ex.: enviar diagnóstico, agendar reunião" %></div>
       </div>
+      <div class="field" role="group" aria-labelledby="pain-signals-label">
+        <span class="label" id="pain-signals-label">Sinais de dor</span>
+        <%= render "commercial/leads/pain_signal_fields", f: f %>
+      </div>
       <div class="field"><%= f.label :notes, "Observações" %><%= f.text_area :notes, class: "textarea", placeholder: "Contexto e histórico resumido" %></div>
     </div>
     <div class="drawer-foot">
