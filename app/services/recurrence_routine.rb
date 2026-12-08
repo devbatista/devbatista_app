@@ -6,8 +6,9 @@
 #    recorrentes ativas, como Previsto e uma única vez por competência;
 # 2. cancela títulos em aberto posteriores ao encerramento do serviço ou da despesa;
 # 3. passa a Pendente os previstos que chegaram ao mês de competência;
-# 4. marca como Vencido o que passou do vencimento sem pagamento e avisa o financeiro;
-# 5. atualiza a estimativa em reais das despesas em moeda estrangeira (PTAX do dia).
+# 4. monta os rascunhos automáticos de fatura dos clientes que pediram (AutoInvoiceDrafts);
+# 5. marca como Vencido o que passou do vencimento sem pagamento e avisa o financeiro;
+# 6. atualiza a estimativa em reais das despesas em moeda estrangeira (PTAX do dia).
 class RecurrenceRoutine
   attr_reader :today, :user
 
@@ -41,10 +42,11 @@ class RecurrenceRoutine
     generated = generate_receivables + generate_payables(warnings)
     cancelled = cancel_after_end
     promote_forecasts
+    drafted = AutoInvoiceDrafts.new(today, warnings).run!
     overdue = mark_overdue
     refresh_estimates(warnings)
     run.update!(finished_at: Time.current, generated_count: generated, cancelled_count: cancelled, overdue_count: overdue,
-                warnings: warnings.uniq.join("\n").presence)
+                drafted_count: drafted, warnings: warnings.uniq.join("\n").presence)
     run
   end
 

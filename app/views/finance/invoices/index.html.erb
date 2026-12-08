@@ -70,7 +70,7 @@
               <td data-label="Valor" class="num nowrap<%= ' strike' if inv.cancelled? %>"><%= brl(inv.total_cents) %></td>
               <td data-label="Vencimento" class="mono"><%= date_br(inv.due_on) %><% if inv.overdue? %><span class="cell-sub" style="color:var(--crit)"><%= days_text(inv.days_late) %> de atraso</span><% elsif inv.paid? %><span class="cell-sub">paga <%= date_br(inv.paid_on) %></span><% end %></td>
               <td data-label="Envio"><% if inv.sent_at %><span class="caption"><%= date_br(inv.sent_at.to_date) %></span><% if inv.viewed_at %><span class="cell-sub">vista <%= date_br(inv.viewed_at.to_date) %></span><% end %><% else %><span class="muted">—</span><% end %></td>
-              <td data-label="Status"><%= invoice_badge(inv) %></td>
+              <td data-label="Status"><%= invoice_badge(inv) %><% if inv.draft? && inv.automatic? %> <span class="badge b-mute">automático</span><% end %></td>
             </tr>
           <% end %>
         </tbody>

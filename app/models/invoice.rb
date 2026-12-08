@@ -16,7 +16,7 @@ class Invoice < ApplicationRecord
 
   belongs_to :company
   belongs_to :contact, optional: true
-  has_many :items, -> { order(:position, :created_at) }, class_name: "InvoiceItem", dependent: :destroy, inverse_of: :invoice
+  has_many :items, -> { order(:position, :created_at) }, class_name: "InvoiceItem", dependent: :destroy, inverse_of: :invoice, autosave: true
   has_many :receivables, dependent: :nullify
   has_many :documents, as: :documentable, dependent: :restrict_with_error
 
@@ -47,6 +47,12 @@ class Invoice < ApplicationRecord
   # Receitas que podem entrar numa fatura deste cliente: em aberto e sem outra fatura ativa.
   def self.billable_receivables(company_id, invoice: nil)
     Receivable.open.where(company_id: company_id).where(invoice_id: [ nil, invoice&.id ].uniq)
+  end
+
+  # As faturáveis que também estão fora dos outros rascunhos: as que ainda dá para pôr numa fatura nova.
+  def self.unclaimed_receivables(company_id, invoice: nil)
+    in_drafts = InvoiceItem.joins(:invoice).merge(Invoice.draft).where.not(invoice_id: invoice&.id).select(:receivable_id)
+    billable_receivables(company_id, invoice: invoice).where.not(id: in_drafts)
   end
 
   def code
@@ -95,13 +101,17 @@ class Invoice < ApplicationRecord
   end
 
   # Rascunho → Emitida: número do ano, data de emissão, e as receitas passam a apontar para a
-  # fatura, com o vencimento dela.
+  # fatura, com o vencimento dela. Os itens são recopiados das receitas, para o rascunho montado
+  # antes de um reajuste sair com o valor de hoje; daí em diante ficam travados.
   def issue!(today = Date.current)
     raise ActiveRecord::RecordInvalid, self unless draft?
 
     transaction do
       lock!
-      items.each { |item| ensure_billable!(item.receivable) }
+      items.each do |item|
+        ensure_billable!(item.receivable)
+        item.update!(item.receivable.slice(:description, :competence, :amount_cents))
+      end
       assign_number(today.year)
       update!(status: "issued", issued_on: today)
       items.each { |item| item.receivable.move_to_invoice!(self, today) }
