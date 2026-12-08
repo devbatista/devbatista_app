@@ -80,4 +80,4 @@ Com a fatura paga, o botão **Registrar nota fiscal** abre Notas fiscais com o c
 
 ## Fora da v1
 
-Lembretes ao cliente (e-mail ou WhatsApp) antes e depois do vencimento, gateway com boleto ou Pix dinâmico e baixa automática, pagamento parcial, geração automática de rascunhos, faturas na Visão 360º do cliente e na busca, e tools no MCP.
+Lembretes ao cliente (e-mail ou WhatsApp) antes e depois do vencimento, gateway com boleto ou Pix dinâmico e baixa automática, pagamento parcial, geração automática de rascunhos (especificada em [rascunhos-automaticos.md](rascunhos-automaticos.md)), faturas na Visão 360º do cliente e na busca, e tools no MCP.
