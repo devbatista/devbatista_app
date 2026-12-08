@@ -10,6 +10,7 @@
     <h1 class="mono"><%= inv.code %></h1>
     <div class="row wrap" style="gap:8px">
       <%= invoice_badge(inv) %>
+      <% if inv.draft? && inv.automatic? %><span class="badge b-mute">automático</span><% end %>
       <span class="chip">Vence <%= date_br(inv.due_on) %><%= " · #{days_text(inv.days_late)} de atraso" if inv.overdue? %></span>
       <span class="caption"><%= brl(inv.total_cents) %> · <%= pluralize(inv.items.size, "receita") %></span>
     </div>
@@ -34,7 +35,7 @@
 </div>
 
 <% if inv.draft? %>
-  <div class="callout"><span><b class="strong">Rascunho.</b> Confira as receitas, o vencimento e o PDF. Ao emitir, a fatura ganha o número, o conteúdo fica travado e as receitas passam a vencer em <%= date_br(inv.due_on) %>.</span></div>
+  <div class="callout"><span><b class="strong">Rascunho<%= " montado pela rotina de recorrências" if inv.automatic? %>.</b> Confira as receitas, o vencimento e o PDF. Ao emitir, a fatura ganha o número, o conteúdo fica travado e as receitas passam a vencer em <%= date_br(inv.due_on) %>.</span></div>
 <% elsif inv.issued? %>
   <div class="callout<%= ' crit' if inv.overdue? %>"><span>
     <% if inv.sent_at %>Enviada em <%= datetime_br(inv.sent_at) %>. <%= inv.viewed_at ? "O cliente abriu o link em #{datetime_br(inv.viewed_at)}." : "O cliente ainda não abriu o link." %>

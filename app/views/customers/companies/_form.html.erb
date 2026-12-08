@@ -22,6 +22,8 @@
         <div class="field"><%= f.label :state, "UF" %><%= f.select :state, %w[AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO], { include_blank: "Selecione" }, class: "select" %></div>
         <div class="field"><%= f.label :zip_code, "CEP" %><%= f.text_field :zip_code, class: "input mono", inputmode: "numeric", placeholder: "00000-000", maxlength: 9 %></div>
       </div>
+      <span class="fieldset-title">Faturamento</span>
+      <div class="field full"><label class="check"><%= f.check_box :auto_invoice %> Gerar rascunho de fatura automaticamente</label><span class="hint">Monta o rascunho <%= Setting[:invoice_draft_days] %> dias antes do vencimento das receitas recorrentes. A emissão continua manual</span></div>
       <div class="field"><%= f.label :notes, "Observações" %><%= f.text_area :notes, class: "textarea", placeholder: "Informações gerais relevantes" %></div>
     </div>
     <div class="drawer-foot">

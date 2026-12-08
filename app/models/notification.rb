@@ -20,6 +20,8 @@ class Notification < ApplicationRecord
                               trigger: -> { "Dia seguinte ao vencimento de um título a receber sem pagamento" } },
     "payable_overdue" => { label: "Contas a pagar vencidas", roles: %w[admin financeiro], area: "financeiro",
                            trigger: -> { "Dia seguinte ao vencimento de uma conta a pagar sem pagamento" } },
+    "invoice_draft_ready" => { label: "Rascunhos de fatura", roles: %w[admin financeiro], area: "financeiro",
+                               trigger: -> { "Rascunho automático montado #{Setting[:invoice_draft_days]} dias antes do vencimento" } },
     "billing_sync_failed" => { label: "Falha ao puxar faturas", roles: %w[admin financeiro], area: "financeiro",
                                trigger: -> { "Erro na sincronização diária com a API de um fornecedor (AWS, Cloudflare, Railway)" } },
     "domain_expiring" => { label: "Domínios vencendo", roles: %w[admin desenvolvedor], area: "tecnologia",

@@ -35,6 +35,7 @@
       <span>• Alterar o valor do serviço contratado atualiza <b class="strong">apenas os títulos futuros ainda não pagos</b>.</span>
       <span>• Encerrar um serviço contratado <b class="strong">cancela os títulos posteriores</b> à data de encerramento.</span>
       <span>• <b class="strong">Despesas recorrentes</b> seguem a mesma lógica em <%= link_to "Contas a pagar", payables_path %>; as em dólar são estimadas pela PTAX do dia.</span>
+      <span>• Para os clientes com <b class="strong">rascunho automático de fatura</b>, a rotina monta o rascunho <%= Setting[:invoice_draft_days] %> dias antes do vencimento; a emissão continua em <%= link_to "Faturas", invoices_path %>.</span>
       <span>• O horizonte (<%= months %> meses) fica em Administração → Configurações.</span>
     </div>
   </div>
@@ -45,13 +46,14 @@
       <div class="kv"><span>Última execução</span><b><%= datetime_br(last.started_at) %><%= " · #{last.user.first_name}" if last.user %></b></div>
       <div class="kv"><span>Duração</span><b><%= last.duration_seconds ? "#{last.duration_seconds} s" : "—" %></b></div>
       <div class="kv"><span>Títulos gerados</span><b><%= last.generated_count %></b></div>
+      <div class="kv"><span>Rascunhos de fatura</span><b><%= last.drafted_count %></b></div>
       <div class="kv"><span>Marcados como vencidos</span><b><%= last.overdue_count %></b></div>
       <div class="kv"><span>Horizonte coberto</span><b>até <%= l(last.horizon_on, format: "%B/%Y").capitalize %></b></div>
       <% last.warning_list.each do |w| %><div class="card-body caption" style="border-top:1px solid var(--rule);color:var(--warn)"><%= w %></div><% end %>
       <% if @runs.size > 1 %>
         <div class="card-head" style="border-top:1px solid var(--rule);padding-bottom:6px"><h3>Execuções anteriores</h3></div>
         <% @runs.drop(1).each do |run| %>
-          <div class="tl"><i class="<%= run.warning_list.any? ? 'warn' : (run.overdue_count.positive? ? 'crit' : nil) %>"></i><div><%= l(run.started_at, format: "%d/%m %H:%M") %> · <%= pluralize(run.generated_count, "título gerado", plural: "títulos gerados") %><small><%= [ ("#{run.overdue_count} vencido(s)" if run.overdue_count.positive?), ("#{run.cancelled_count} cancelado(s)" if run.cancelled_count.positive?), run.warning_list.first, run.user ? "executada por #{run.user.first_name}" : "rotina automática" ].compact.join(" · ") %></small></div></div>
+          <div class="tl"><i class="<%= run.warning_list.any? ? 'warn' : (run.overdue_count.positive? ? 'crit' : nil) %>"></i><div><%= l(run.started_at, format: "%d/%m %H:%M") %> · <%= pluralize(run.generated_count, "título gerado", plural: "títulos gerados") %><small><%= [ ("#{run.drafted_count} rascunho(s) de fatura" if run.drafted_count.positive?), ("#{run.overdue_count} vencido(s)" if run.overdue_count.positive?), ("#{run.cancelled_count} cancelado(s)" if run.cancelled_count.positive?), run.warning_list.first, run.user ? "executada por #{run.user.first_name}" : "rotina automática" ].compact.join(" · ") %></small></div></div>
         <% end %>
       <% end %>
     <% else %>

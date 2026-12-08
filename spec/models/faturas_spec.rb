@@ -24,6 +24,15 @@ RSpec.describe Invoice do
     expect(a.reload.invoice_id).to be_nil
   end
 
+  it "no rascunho, desmarcar a receita tira o item" do
+    a = receivable(amount_cents: 30_000)
+    b = receivable(amount_cents: 90_000)
+    invoice = described_class.find(draft(a, b).id)
+    invoice.update!(receivable_ids_for_items: [ a.id ])
+    expect(invoice.reload.items.map(&:receivable_id)).to eq([ a.id ])
+    expect(invoice.total_cents).to eq(30_000)
+  end
+
   it "não aceita receita de outro cliente, paga ou cancelada" do
     other = create(:receivable)
     paid = receivable(paid_on: Date.current)

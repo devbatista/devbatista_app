@@ -109,7 +109,7 @@ module Customers
     end
 
     def company_params
-      params.expect(company: %i[legal_name trade_name cnpj status phone email website street city state zip_code notes])
+      params.expect(company: %i[legal_name trade_name cnpj status phone email website street city state zip_code notes auto_invoice])
     end
   end
 end

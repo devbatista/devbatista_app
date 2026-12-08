@@ -24,6 +24,7 @@ class Setting < ApplicationRecord
     "expense_categories" => [ "Infraestrutura", "Software", "Marketing", "Comercial", "Contabilidade", "Impostos", "Colaboradores", "Administrativo", "Outros" ],
     "cost_centers" => [ "Administrativo", "Comercial e marketing", "Operação", "Infraestrutura interna", "Produtos próprios" ],
     "recurrence_months" => 3,
+    "invoice_draft_days" => 10,
     "pix_key" => "",
     "pix_receiver_name" => "",
     "pix_receiver_city" => "",
@@ -34,6 +35,7 @@ class Setting < ApplicationRecord
   validate :valid_cnpj, if: -> { key == "company_cnpj" && value.present? }
   validate :valid_whatsapp, if: -> { key == "company_whatsapp" && value.present? }
   validate :valid_pix_key, if: -> { key == "pix_key" && value.present? }
+  validate :valid_invoice_draft_days, if: -> { key == "invoice_draft_days" }
   validate :valid_pix_lengths, if: -> { key.in?(%w[pix_receiver_name pix_receiver_city]) && value.present? }
 
   def self.[](key)
@@ -72,6 +74,10 @@ class Setting < ApplicationRecord
   def valid_pix_lengths
     limit = key == "pix_receiver_name" ? 25 : 15
     errors.add(:base, "#{key == 'pix_receiver_name' ? 'Nome' : 'Cidade'} do recebedor do Pix: até #{limit} caracteres") if value.to_s.length > limit
+  end
+
+  def valid_invoice_draft_days
+    errors.add(:base, "Antecedência do rascunho automático: de 1 a 30 dias") unless value.to_i.between?(1, 30)
   end
 
   # DDD + número, sem o 55: 10 dígitos (fixo) ou 11 (celular).

@@ -159,8 +159,7 @@ module Finance
     # Receitas que ainda podem entrar numa fatura do cliente: em aberto, sem fatura emitida e fora
     # de outro rascunho.
     def billable(company, invoice: nil)
-      in_drafts = InvoiceItem.joins(:invoice).merge(Invoice.draft).where.not(invoice_id: invoice&.id).select(:receivable_id)
-      Invoice.billable_receivables(company.id, invoice: invoice).where.not(id: in_drafts)
+      Invoice.unclaimed_receivables(company.id, invoice: invoice)
     end
     helper_method :billable
 

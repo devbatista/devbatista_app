@@ -281,7 +281,8 @@ CREATE TABLE public.companies (
     external_id character varying,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    id uuid DEFAULT gen_random_uuid() NOT NULL
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    auto_invoice boolean DEFAULT false NOT NULL
 );
 
 
@@ -556,7 +557,8 @@ CREATE TABLE public.invoices (
     notes text,
     cancellation_reason character varying,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    automatic boolean DEFAULT false NOT NULL
 );
 
 
@@ -857,6 +859,7 @@ CREATE TABLE public.receivables (
     company_id uuid NOT NULL,
     contact_id uuid,
     invoice_id uuid,
+    auto_invoiced_on date,
     CONSTRAINT receivables_amount_positive CHECK ((amount_cents >= 0))
 );
 
@@ -877,7 +880,8 @@ CREATE TABLE public.recurrence_runs (
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    user_id uuid
+    user_id uuid,
+    drafted_count integer DEFAULT 0 NOT NULL
 );
 
 
@@ -4084,6 +4088,7 @@ ALTER TABLE ONLY public.leads
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261208120000'),
 ('20261119120000'),
 ('20261118180000'),
 ('20261118120000'),
