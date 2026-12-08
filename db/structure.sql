@@ -590,7 +590,11 @@ CREATE TABLE public.leads (
     service_id uuid,
     company_id uuid,
     whatsapp_digits character varying GENERATED ALWAYS AS (NULLIF(regexp_replace((whatsapp)::text, '\D'::text, ''::text, 'g'::text), ''::text)) STORED,
-    phone_digits character varying GENERATED ALWAYS AS (NULLIF(regexp_replace((phone)::text, '\D'::text, ''::text, 'g'::text), ''::text)) STORED
+    phone_digits character varying GENERATED ALWAYS AS (NULLIF(regexp_replace((phone)::text, '\D'::text, ''::text, 'g'::text), ''::text)) STORED,
+    slow_response boolean DEFAULT false NOT NULL,
+    repeated_questions boolean DEFAULT false NOT NULL,
+    manual_tasks boolean DEFAULT false NOT NULL,
+    manual_process boolean DEFAULT false NOT NULL
 );
 
 
@@ -4088,6 +4092,7 @@ ALTER TABLE ONLY public.leads
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261208150000'),
 ('20261208120000'),
 ('20261119120000'),
 ('20261118180000'),

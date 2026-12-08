@@ -19,6 +19,33 @@ RSpec.describe "Comercial" do
       expect(lead.reload).to be_status_lost
       expect(lead.lost_at).to be_present
     end
+
+    it "começa sem sinais de dor e soma os marcados na nota" do
+      lead = create(:lead)
+      expect(lead.pain_score).to eq(0)
+      lead.update!(slow_response: true, manual_process: true)
+      expect(lead.pain_score).to eq(2)
+      lead.update!(repeated_questions: true, manual_tasks: true)
+      expect(lead.pain_score).to eq(4)
+    end
+
+    it "filtra por nota de dor mínima e ordena pela maior dor" do
+      none = create(:lead)
+      one = create(:lead, manual_tasks: true)
+      three = create(:lead, slow_response: true, repeated_questions: true, manual_process: true)
+
+      expect(Lead.min_pain_score(1)).to contain_exactly(one, three)
+      expect(Lead.min_pain_score(3)).to contain_exactly(three)
+      expect(Lead.min_pain_score(0)).to contain_exactly(none, one, three)
+      expect(Lead.by_pain_score.to_a).to eq([ three, one, none ])
+    end
+
+    it "registra a mudança dos sinais de dor na auditoria" do
+      lead = create(:lead)
+      lead.update!(slow_response: true)
+      log = AuditLog.where(auditable: lead).order(:created_at).last
+      expect(log.changeset).to include("slow_response" => [ false, true ])
+    end
   end
 
   describe Opportunity do
