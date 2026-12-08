@@ -1,0 +1,18 @@
+<%# Card "Sinais de dor" da ficha: nota de 0 a 4 e os sinais, editáveis enquanto o lead está em aberto. %>
+<section class="card" aria-labelledby="pain-signals-title">
+  <div class="card-head"><div><h2 id="pain-signals-title">Sinais de dor</h2><span class="caption">Qualificação para IA</span></div><%= pain_score_badge(lead) %></div>
+  <div class="card-body">
+    <% if editable %>
+      <%= form_with model: lead, class: "stack", style: "gap:12px" do |f| %>
+        <%= render "commercial/leads/pain_signal_fields", f: f %>
+        <div><%= f.submit "Salvar sinais", class: "btn sm pri" %></div>
+      <% end %>
+    <% else %>
+      <ul class="stack" style="gap:10px;margin:0;padding:0;list-style:none">
+        <% Lead::PAIN_SIGNALS.each do |signal, hint| %>
+          <li class="<%= lead[signal] ? 'strong' : 'caption' %>"><%= lead[signal] ? "✓" : "—" %> <%= Lead.human_attribute_name(signal) %><span class="cell-sub"><%= hint %></span></li>
+        <% end %>
+      </ul>
+    <% end %>
+  </div>
+</section>

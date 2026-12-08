@@ -2,6 +2,15 @@ module CommercialHelper
   PROPOSAL_TONES = { "draft" => "mute", "sent" => "info", "viewed" => "blue", "approved" => "good", "rejected" => "crit", "expired" => "warn" }.freeze
   LEAD_TONES = { "new" => "info", "contacted" => "blue", "qualified" => "good", "converted" => "good", "lost" => "crit" }.freeze
   STAGE_TONES = { "meeting" => "blue", "proposal" => "info", "negotiation" => "warn", "won" => "good", "lost" => "crit" }.freeze
+  # Tom da nota de dor (0 a 4): quanto mais sinais, mais qualificado o lead.
+  PAIN_TONES = %w[mute info blue good good].freeze
+
+  # Nota de dor do lead (ex.: "3/4"), com os sinais marcados no title.
+  def pain_score_badge(lead)
+    signals = Lead::PAIN_SIGNALS.keys.select { |signal| lead[signal] }.map { |signal| Lead.human_attribute_name(signal) }
+    tag.span("#{lead.pain_score}/4", class: "badge b-#{PAIN_TONES[lead.pain_score]}",
+                                     title: signals.any? ? signals.join(", ") : "Nenhum sinal de dor")
+  end
 
   # ---------- Próximos passos ----------
 

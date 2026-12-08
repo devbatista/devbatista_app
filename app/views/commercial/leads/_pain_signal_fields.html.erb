@@ -1,0 +1,4 @@
+<%# Os quatro sinais de dor (Lead::PAIN_SIGNALS) em checkbox, com a explicação de cada um. %>
+<% Lead::PAIN_SIGNALS.each do |signal, hint| %>
+  <label class="check" style="align-items:flex-start"><%= f.check_box signal, style: "margin-top:1px;flex:none" %><span><%= Lead.human_attribute_name(signal) %><span class="cell-sub"><%= hint %></span></span></label>
+<% end %>

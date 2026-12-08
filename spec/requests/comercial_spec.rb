@@ -91,4 +91,64 @@ RSpec.describe "Comercial" do
     post proposals_path, params: { proposal: { title: "X" } }
     expect(response).to have_http_status(:forbidden)
   end
+
+  describe "sinais de dor do lead" do
+    let(:signals) { { slow_response: "1", repeated_questions: "0", manual_tasks: "1", manual_process: "0" } }
+
+    it "marca e desmarca os sinais pela ficha e mostra a nota" do
+      lead = create(:lead, repeated_questions: true)
+      sign_in comercial
+      get lead_path(lead)
+      expect(response.body).to include("Sinais de dor", "1/4", "Salvar sinais", "Perguntas repetidas")
+
+      patch lead_path(lead), params: { lead: signals }
+      expect(response).to redirect_to(lead_path(lead))
+      lead.reload
+      expect([ lead.slow_response, lead.repeated_questions, lead.manual_tasks, lead.manual_process ]).to eq([ true, false, true, false ])
+      expect(lead.pain_score).to eq(2)
+      follow_redirect!
+      expect(response.body).to include("2/4")
+    end
+
+    it "mostra os sinais só para leitura no lead fechado" do
+      lead = create(:lead, slow_response: true)
+      lead.mark_lost!(reason: "Preço")
+      sign_in comercial
+      get lead_path(lead)
+      expect(response.body).to include("Sinais de dor", "1/4")
+      expect(response.body).not_to include("Salvar sinais")
+    end
+
+    it "traz os sinais no formulário do lead" do
+      sign_in comercial
+      get new_lead_path
+      expect(response.body).to include("lead[slow_response]", "lead[manual_process]", "Faz agendamento, orçamento ou cobrança manual")
+    end
+
+    it "mostra a nota na listagem, filtra por nota mínima e ordena pela maior dor" do
+      create(:lead, name: "Sem Dor")
+      create(:lead, name: "Dor Um", manual_tasks: true)
+      create(:lead, name: "Dor Tres", slow_response: true, repeated_questions: true, manual_process: true)
+      sign_in comercial
+
+      get leads_path(dor_minima: 2)
+      expect(response.body).to include("Dor Tres", "3/4")
+      expect(response.body).not_to include("Dor Um", "Sem Dor")
+
+      get leads_path(ordem: "dor")
+      expect(response.body.index("Dor Tres")).to be < response.body.index("Dor Um")
+      expect(response.body.index("Dor Um")).to be < response.body.index("Sem Dor")
+    end
+
+    it "não deixa quem só consulta o Comercial alterar os sinais" do
+      lead = create(:lead)
+      sign_in create(:user, :financeiro)
+      get lead_path(lead)
+      expect(response.body).to include("Sinais de dor")
+      expect(response.body).not_to include("Salvar sinais")
+      patch lead_path(lead), params: { lead: signals }
+      expect(response).to have_http_status(:forbidden)
+      expect(lead.reload.pain_score).to eq(0)
+    end
+  end
 end
