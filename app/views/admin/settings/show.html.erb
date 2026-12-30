@@ -141,7 +141,7 @@
         <div class="form-grid">
           <div class="field"><%= f.label :model, "Modelo", for: "ai-model" %><%= f.text_field :model, class: "input mono", id: "ai-model", list: "ai-models", disabled: !ai_editable, autocomplete: "off", spellcheck: false %>
             <datalist id="ai-models"><% AiSetting::MODELS.each do |id, info| %><option value="<%= id %>"><%= info[:label] %> · US$ <%= info[:input] %> / <%= info[:output] %> por milhão de tokens</option><% end %></datalist>
-            <span class="hint">ID do modelo, como claude-opus-5-5 (padrão). Trocar o modelo não muda os preços abaixo: ajuste junto</span></div>
+            <span class="hint">ID do modelo, como claude-haiku-5-5 (padrão). Trocar o modelo não muda os preços abaixo: ajuste junto</span></div>
           <div class="field"><%= f.label :api_key, "Chave da API", for: "ai-key" %><%= f.password_field :api_key, value: nil, class: "input mono", id: "ai-key", autocomplete: "new-password", placeholder: ai.api_key_hint ? "Atual: sk-#{ai.api_key_hint}" : "sk-ant-…", disabled: !ai_editable %>
             <span class="hint"><%= ai.api_key_hint ? "Termina em #{ai.api_key_hint}, trocada em #{datetime_br(ai.api_key_updated_at)}. Em branco, mantém a atual" : "Crie em console.anthropic.com. Fica criptografada e nunca volta para a tela" %></span></div>
           <div class="field"><%= f.label :input_usd_per_mtok, "Preço da entrada (US$ por milhão de tokens)", for: "ai-in" %><%= f.text_field :input_usd_per_mtok, value: ai.input_usd_per_mtok.to_d.to_s("F").delete_suffix(".0").tr(".", ","), class: "input mono", id: "ai-in", inputmode: "decimal", disabled: !ai_editable %></div>

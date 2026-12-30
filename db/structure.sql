@@ -189,12 +189,12 @@ CREATE TABLE public.ai_hits (
 
 CREATE TABLE public.ai_settings (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    model character varying DEFAULT 'claude-opus-5-5'::character varying NOT NULL,
+    model character varying DEFAULT 'claude-haiku-5-5'::character varying NOT NULL,
     api_key text,
     api_key_hint character varying,
     api_key_updated_at timestamp(6) without time zone,
-    input_usd_per_mtok numeric(10,4) DEFAULT 4.0 NOT NULL,
-    output_usd_per_mtok numeric(10,4) DEFAULT 20.0 NOT NULL,
+    input_usd_per_mtok numeric(10,4) DEFAULT 0.1 NOT NULL,
+    output_usd_per_mtok numeric(10,4) DEFAULT 0.5 NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL
 );
@@ -1148,7 +1148,7 @@ CREATE TABLE public.tender_runs (
     new_count integer DEFAULT 0 NOT NULL,
     ai_count integer DEFAULT 0 NOT NULL,
     high_score_count integer DEFAULT 0 NOT NULL,
-    ai_cost_usd numeric(10,4) DEFAULT 0.0 NOT NULL,
+    ai_cost_usd numeric(12,6) DEFAULT 0.0 NOT NULL,
     error_message text,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,

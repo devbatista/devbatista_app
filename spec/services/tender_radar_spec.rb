@@ -158,7 +158,7 @@ RSpec.describe TenderRadar do
 
       expect(ai.requests.size).to eq(2)
       expect(run).to have_attributes(status: "complete", ai_count: 2, high_score_count: 1, ai_failed_count: 0)
-      expect(run.ai_cost_usd).to eq(BigDecimal("0.0216"))
+      expect(run.ai_cost_usd).to eq(BigDecimal("0.00054"))
       expect(Tender.order(:sequence_number).pluck(:score)).to eq([ 85, 25 ])
     end
 

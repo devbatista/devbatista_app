@@ -69,13 +69,13 @@ RSpec.describe "Radar de licitações" do
     it "detalhe mostra as notas parciais, a justificativa, o ponto de atenção e o descarte sugerido" do
       tender = create(:tender, ai_status: "scored", score: 55, score_adherence: 5, score_recurrence: 15, score_feasibility: 16, score_deadline: 12,
                                score_value: 7, ai_justification: "Licença de software pronto.", ai_attention: "Não é desenvolvimento.",
-                               ai_discard: true, ai_discard_reason: "licenca_terceiros", ai_model: "claude-opus-5-5", ai_cost_usd: BigDecimal("0.0108"),
+                               ai_discard: true, ai_discard_reason: "licenca_terceiros", ai_model: "claude-haiku-5-5", ai_cost_usd: BigDecimal("0.00027"),
                                ai_scored_at: Time.current, screening: "discarded", discard_reason: "ai_discard", discard_detail: "Licença de software de terceiros")
 
       get tender_path(tender)
       expect(response.body).to include("Nota da IA", "5 de 35", "15 de 20", "16 de 20", "12 de 15", "7 de 10", "Licença de software pronto.",
-                                       "Não é desenvolvimento.", "A IA sugeriu descartar", "Licença de software de terceiros", "claude-opus-5-5",
-                                       "US$ 0,0108", "O total é somado pelo Admin")
+                                       "Não é desenvolvimento.", "A IA sugeriu descartar", "Licença de software de terceiros", "claude-haiku-5-5",
+                                       "US$ 0,0003", "O total é somado pelo Admin")
     end
 
     it "sem nota no detalhe, com o motivo" do
@@ -220,17 +220,23 @@ RSpec.describe "Radar de licitações" do
   describe "inteligência artificial em Configurações" do
     before { sign_in admin }
 
+    it "o padrão é o Claude Haiku 5.5, com o preço dele" do
+      expect(AiSetting.current).to have_attributes(model: "claude-haiku-5-5", input_usd_per_mtok: BigDecimal("0.1"), output_usd_per_mtok: BigDecimal("0.5"))
+      get admin_settings_path(aba: "ia")
+      expect(response.body).to include(%(value="claude-haiku-5-5"), %(value="0,1"), %(value="0,5"))
+    end
+
     it "salva modelo, preços e a chave criptografada; a chave nunca volta para a tela" do
-      patch admin_ai_setting_path, params: { ai_setting: { model: " claude-haiku-5-5 ", api_key: " sk-ant-api03-segredo-a1b2 ", input_usd_per_mtok: "0,10", output_usd_per_mtok: "0,5" } }
+      patch admin_ai_setting_path, params: { ai_setting: { model: " claude-sonnet-5-5 ", api_key: " sk-ant-api03-segredo-a1b2 ", input_usd_per_mtok: "2", output_usd_per_mtok: "10,5" } }
 
       setting = AiSetting.current
-      expect(setting).to have_attributes(model: "claude-haiku-5-5", api_key: "sk-ant-api03-segredo-a1b2", api_key_hint: "…a1b2",
-                                         input_usd_per_mtok: BigDecimal("0.1"), output_usd_per_mtok: BigDecimal("0.5"))
+      expect(setting).to have_attributes(model: "claude-sonnet-5-5", api_key: "sk-ant-api03-segredo-a1b2", api_key_hint: "…a1b2",
+                                         input_usd_per_mtok: BigDecimal("2"), output_usd_per_mtok: BigDecimal("10.5"))
       raw = ActiveRecord::Base.connection.select_value("SELECT api_key FROM ai_settings")
       expect(raw).not_to include("segredo")
 
       get admin_settings_path(aba: "ia")
-      expect(response.body).to include("Inteligência artificial", "Configurada", "Termina em …a1b2", "claude-haiku-5-5")
+      expect(response.body).to include("Inteligência artificial", "Configurada", "Termina em …a1b2", "claude-sonnet-5-5", %(value="10,5"))
       expect(response.body).not_to include("segredo")
       logs = AuditLog.where(auditable: setting).map { |log| log.attributes.to_json }.join
       expect(logs).to include("…a1b2")
@@ -239,7 +245,7 @@ RSpec.describe "Radar de licitações" do
 
     it "chave em branco mantém a atual; apagar desliga a IA" do
       configure_ai(api_key: "sk-ant-original-9999")
-      patch admin_ai_setting_path, params: { ai_setting: { model: "claude-opus-5-5", api_key: "" } }
+      patch admin_ai_setting_path, params: { ai_setting: { model: "claude-haiku-5-5", api_key: "" } }
       expect(AiSetting.current.api_key).to eq("sk-ant-original-9999")
 
       delete api_key_admin_ai_setting_path

@@ -41,7 +41,7 @@ module AnthropicHelpers
   def ai_reply(overrides = {}, **options)
     text, stop_reason, model, usage = options.values_at(:text, :stop_reason, :model, :usage)
     stop_reason ||= :end_turn
-    model ||= "claude-opus-5-5"
+    model ||= "claude-haiku-5-5"
     usage ||= [ 1_200, 300 ]
     overrides = overrides.merge(options.except(:text, :stop_reason, :model, :usage))
     FakeAnthropicClient::Response.new([ FakeAnthropicClient::Block.new(:thinking, nil), FakeAnthropicClient::Block.new(:text, text || JSON.generate(ai_answer(overrides))) ],
@@ -49,7 +49,7 @@ module AnthropicHelpers
   end
 
   def ai_refusal
-    FakeAnthropicClient::Response.new([], :refusal, FakeAnthropicClient::StopDetails.new(:cyber, "recusado"), FakeAnthropicClient::Usage.new(100, 0, 0, 0), "claude-opus-5-5")
+    FakeAnthropicClient::Response.new([], :refusal, FakeAnthropicClient::StopDetails.new(:cyber, "recusado"), FakeAnthropicClient::Usage.new(100, 0, 0, 0), "claude-haiku-5-5")
   end
 
   def ai_error(status)
@@ -57,7 +57,7 @@ module AnthropicHelpers
                                           request: nil, response: nil, message: "erro #{status}")
   end
 
-  def configure_ai(model: "claude-opus-5-5", api_key: "sk-ant-teste-1234")
+  def configure_ai(model: "claude-haiku-5-5", api_key: "sk-ant-teste-1234")
     AiSetting.current.tap { |setting| setting.update!(model: model, api_key: api_key) }
   end
 end
