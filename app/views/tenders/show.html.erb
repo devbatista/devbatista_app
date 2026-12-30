@@ -21,6 +21,25 @@
 
 <div class="cols-2-1">
   <div class="stack">
+    <section class="card" aria-label="Nota da IA">
+      <div class="card-head"><div><h2>Nota da IA</h2><span class="caption">Pela publicação no PNCP, sem o edital. O total é somado pelo Admin, não pela IA.</span></div><%= tender_score_badge(@tender) %></div>
+      <% if @tender.scored? %>
+        <dl class="dl">
+          <% [ [ "Aderência", :score_adherence, 35 ], [ "Recorrência", :score_recurrence, 20 ], [ "Viabilidade", :score_feasibility, 20 ], [ "Prazo", :score_deadline, 15 ], [ "Valor", :score_value, 10 ] ].each do |label, field, max| %>
+            <div><dt><%= label %></dt><dd class="mono"><%= @tender.public_send(field) %> de <%= max %></dd></div>
+          <% end %>
+        </dl>
+        <div class="card-body stack" style="padding-top:0">
+          <div><span class="eyebrow">Justificativa</span><p style="margin:4px 0 0"><%= @tender.ai_justification %></p></div>
+          <div><span class="eyebrow">Ponto de atenção</span><p style="margin:4px 0 0"><%= @tender.ai_attention %></p></div>
+          <% if @tender.ai_discard? %><div class="callout warn"><span><b class="strong">A IA sugeriu descartar:</b> <%= @tender.ai_discard_label %>.</span></div><% end %>
+          <span class="caption"><%= @tender.ai_model %> · <%= datetime_br(@tender.ai_scored_at) %><%= " · custo estimado #{usd(@tender.ai_cost_usd)}" if @tender.ai_cost_usd %></span>
+        </div>
+      <% else %>
+        <div class="card-body"><b class="strong"><%= @tender.ai_status_label %></b><% if @tender.ai_error.present? %><span class="cell-sub"><%= @tender.ai_error %></span><% end %>
+          <span class="caption" style="display:block;margin-top:6px"><%= @tender.screening_passed? ? "A IA avalia na próxima rodada." : "Só as que passam no filtro vão para a IA." %></span></div>
+      <% end %>
+    </section>
     <section class="card">
       <div class="card-head"><h2>Objeto</h2></div>
       <div class="card-body"><%= simple_format(@tender.subject, { style: "margin:0" }) %></div>

@@ -12,7 +12,7 @@
 
 <div data-tabs-scope>
   <div class="tabs" role="tablist" data-tabs>
-    <% [ [ "geral", "Geral" ], [ "alertas", "Alertas" ], [ "motivos", "Motivos de perda" ], [ "financeiro", "Financeiro" ], [ "radar", "Radar de licitações" ] ].each do |key, label| %>
+    <% [ [ "geral", "Geral" ], [ "alertas", "Alertas" ], [ "motivos", "Motivos de perda" ], [ "financeiro", "Financeiro" ], [ "radar", "Radar de licitações" ], [ "ia", "Inteligência artificial" ] ].each do |key, label| %>
       <button class="tab<%= ' on' if @tab == key %>" type="button" role="tab" aria-selected="<%= @tab == key %>" data-tab="<%= key %>"><%= label %></button>
     <% end %>
     <%= link_to "Catálogo de serviços →", admin_services_path, class: "tab", style: "display:inline-flex;align-items:center" %>
@@ -123,11 +123,35 @@
       <div class="card-body form">
         <div class="form-grid">
           <div class="field"><label for="s-tdd">Dias à frente</label><%= number_field_tag "settings[tender_deadline_days]", Setting[:tender_deadline_days], class: "input", min: 1, max: 180, id: "s-tdd", disabled: !editable %><span class="hint">Busca as dispensas com encerramento das propostas até hoje + esse número de dias</span></div>
+          <div class="field"><label for="s-tal">Limite diário de chamadas à IA</label><%= number_field_tag "settings[tender_ai_daily_limit]", Setting[:tender_ai_daily_limit], class: "input", min: 0, max: 1000, id: "s-tal", disabled: !editable %><span class="hint">Somando as rodadas do dia. Passou do limite, a dispensa fica "sem nota" e é avaliada na próxima rodada. 0 desliga a IA</span></div>
+          <div class="field"><label for="s-tms">Nota mínima</label><%= number_field_tag "settings[tender_min_score]", Setting[:tender_min_score], class: "input", min: 0, max: 100, id: "s-tms", disabled: !editable %><span class="hint">De 0 a 100. Conta como "nota alta" na rodada (e, nas próximas fases, no filtro padrão e nos avisos)</span></div>
         </div>
         <div class="field full"><label for="s-tk">Palavras-chave</label><%= text_area_tag "settings[tender_keywords]", Setting[:tender_keywords].join("\n"), class: "textarea", id: "s-tk", rows: 10, disabled: !editable %><span class="hint">Uma por linha. Sem diferenciar acento e maiúscula, por palavra inteira, no objeto e na informação complementar. Cada palavra aceita o plural simples (sistema → sistemas, integração → integrações)</span></div>
         <div class="field full"><label for="s-te">Termos que excluem</label><%= text_area_tag "settings[tender_exclusion_terms]", Setting[:tender_exclusion_terms].join("\n"), class: "textarea", id: "s-te", rows: 10, disabled: !editable %><span class="hint">Um por linha. O trecho não conta como palavra-chave: "sistema de ar-condicionado" tira o "sistema" desse trecho, mas "software e sistema de ar-condicionado" continua passando pelo "software". Se a palavra-chave só aparecia nesses trechos, a dispensa vai para Descartadas pelo filtro</span></div>
       </div>
       <% if editable %><div class="drawer-foot"><button class="btn pri" type="submit">Salvar radar</button></div><% end %>
+    <% end %>
+  </section>
+  <section data-panel="ia" <%= "hidden" unless @tab == "ia" %> style="margin-top:20px">
+    <% ai = AiSetting.current %>
+    <% ai_editable = policy(ai).update? %>
+    <%= form_with model: ai, url: admin_ai_setting_path, method: :patch, class: "card", data: { turbo: false } do |f| %>
+      <div class="card-head"><div><h2>Inteligência artificial</h2><span class="caption">API da Anthropic, usada na nota do Radar de licitações. Cada chamada vai sem ferramentas e com o texto do PNCP delimitado como dado de terceiros.</span></div><%= status_badge(ai.configured? ? "Configurada" : "Sem chave", ai.configured? ? "good" : "warn") %></div>
+      <div class="card-body form">
+        <div class="form-grid">
+          <div class="field"><%= f.label :model, "Modelo", for: "ai-model" %><%= f.text_field :model, class: "input mono", id: "ai-model", list: "ai-models", disabled: !ai_editable, autocomplete: "off", spellcheck: false %>
+            <datalist id="ai-models"><% AiSetting::MODELS.each do |id, info| %><option value="<%= id %>"><%= info[:label] %> · US$ <%= info[:input] %> / <%= info[:output] %> por milhão de tokens</option><% end %></datalist>
+            <span class="hint">ID do modelo, como claude-opus-5-5 (padrão). Trocar o modelo não muda os preços abaixo: ajuste junto</span></div>
+          <div class="field"><%= f.label :api_key, "Chave da API", for: "ai-key" %><%= f.password_field :api_key, value: nil, class: "input mono", id: "ai-key", autocomplete: "new-password", placeholder: ai.api_key_hint ? "Atual: sk-#{ai.api_key_hint}" : "sk-ant-…", disabled: !ai_editable %>
+            <span class="hint"><%= ai.api_key_hint ? "Termina em #{ai.api_key_hint}, trocada em #{datetime_br(ai.api_key_updated_at)}. Em branco, mantém a atual" : "Crie em console.anthropic.com. Fica criptografada e nunca volta para a tela" %></span></div>
+          <div class="field"><%= f.label :input_usd_per_mtok, "Preço da entrada (US$ por milhão de tokens)", for: "ai-in" %><%= f.text_field :input_usd_per_mtok, value: ai.input_usd_per_mtok.to_d.to_s("F").delete_suffix(".0").tr(".", ","), class: "input mono", id: "ai-in", inputmode: "decimal", disabled: !ai_editable %></div>
+          <div class="field"><%= f.label :output_usd_per_mtok, "Preço da saída (US$ por milhão de tokens)", for: "ai-out" %><%= f.text_field :output_usd_per_mtok, value: ai.output_usd_per_mtok.to_d.to_s("F").delete_suffix(".0").tr(".", ","), class: "input mono", id: "ai-out", inputmode: "decimal", disabled: !ai_editable %><span class="hint">Só para o custo estimado da rodada; a cobrança real é a da Anthropic</span></div>
+        </div>
+      </div>
+      <% if ai_editable %><div class="drawer-foot"><button class="btn pri" type="submit">Salvar inteligência artificial</button></div><% end %>
+    <% end %>
+    <% if ai_editable && ai.api_key_hint %>
+      <%= button_to "Apagar a chave", api_key_admin_ai_setting_path, method: :delete, class: "btn danger", form_class: "inline-form", form: { style: "margin-top:12px" }, data: { turbo_confirm: "Apagar a chave da API? A IA fica desligada até você informar outra." } %>
     <% end %>
   </section>
 </div>

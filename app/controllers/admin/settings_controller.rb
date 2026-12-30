@@ -22,7 +22,7 @@ module Admin
       raw = params.require(:settings).permit(:company_name, :company_legal_name, :company_cnpj, :company_whatsapp, :company_site, :mailer_sender,
                                              :email_enabled, :daily_run_time, :session_timeout_minutes, :proposal_alert_days, :recurrence_months, :invoice_draft_days,
                                              :pix_key, :pix_key_type, :pix_receiver_name, :pix_receiver_city, :bank_details,
-                                             :tender_deadline_days, :tender_keywords, :tender_exclusion_terms,
+                                             :tender_deadline_days, :tender_keywords, :tender_exclusion_terms, :tender_ai_daily_limit, :tender_min_score,
                                              contract_alert_days: [], domain_alert_days: [], loss_reasons: [],
                                              expense_categories: [], cost_centers: [])
       # O tipo escolhido na tela só serve para normalizar a chave; não é uma configuração.

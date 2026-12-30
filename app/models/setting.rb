@@ -44,7 +44,9 @@ class Setting < ApplicationRecord
                                   "sistema de exaustão", "sistema de proteção", "sistema de aspiração", "sistema de filtragem", "sistema de captação",
                                   "sistema pluvial", "sistema diesel",
                                   "plataforma elevatória", "hospedagem em estabelecimento hoteleiro", "hospedagem em hotel", "hospedagem hoteleira" ],
-    "tender_deadline_days" => 60
+    "tender_deadline_days" => 60,
+    "tender_ai_daily_limit" => 100,
+    "tender_min_score" => 60
   }.freeze
 
   validates :key, presence: true, uniqueness: true, inclusion: { in: DEFAULTS.keys }
@@ -55,6 +57,8 @@ class Setting < ApplicationRecord
   validate :valid_pix_lengths, if: -> { key.in?(%w[pix_receiver_name pix_receiver_city]) && value.present? }
   validate :valid_tender_keywords, if: -> { key == "tender_keywords" }
   validate :valid_tender_deadline_days, if: -> { key == "tender_deadline_days" }
+  validate :valid_tender_ai_daily_limit, if: -> { key == "tender_ai_daily_limit" }
+  validate :valid_tender_min_score, if: -> { key == "tender_min_score" }
 
   def self.[](key)
     key = key.to_s
@@ -105,6 +109,14 @@ class Setting < ApplicationRecord
 
   def valid_tender_deadline_days
     errors.add(:base, "Radar de licitações: dias à frente de 1 a 180") unless value.to_i.between?(1, 180)
+  end
+
+  def valid_tender_ai_daily_limit
+    errors.add(:base, "Radar de licitações: limite diário da IA de 0 a 1.000 chamadas") unless value.to_i.between?(0, 1_000)
+  end
+
+  def valid_tender_min_score
+    errors.add(:base, "Radar de licitações: nota mínima de 0 a 100") unless value.to_i.between?(0, 100)
   end
 
   # DDD + número, sem o 55: 10 dígitos (fixo) ou 11 (celular).

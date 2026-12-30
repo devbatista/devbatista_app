@@ -27,6 +27,27 @@ module TendersHelper
     safe_join([ tag.span(datetime_br(tender.proposals_close_at), class: "mono nowrap"), tag.span(note, class: "cell-sub") ])
   end
 
+  # Nota da IA (0 a 100), com o tom pela nota mínima de Configurações. Sem nota aparece sempre, com
+  # o motivo: nunca some da lista.
+  def tender_score_badge(tender)
+    return status_badge("Sem nota", tender.ai_status == "pending" ? "mute" : "warn") unless tender.scored?
+
+    min = Setting[:tender_min_score].to_i
+    tone = if tender.score >= min then "good"
+    elsif tender.score >= min - 20 then "warn"
+    else "mute"
+    end
+    tag.span(tender.score, class: "badge b-#{tone} mono", title: "Nota da IA, de 0 a 100")
+  end
+
+  def tender_score_note(tender)
+    tender.scored? ? nil : (tender.ai_error.presence || tender.ai_status_label)
+  end
+
+  def usd(value)
+    number_to_currency(value.to_d, unit: "US$", separator: ",", delimiter: ".", format: "%u %n", precision: value.to_d < 1 ? 4 : 2)
+  end
+
   def tender_run_badge(run)
     status_badge(run.status_label, RUN_STATUS_TONES[run.status])
   end

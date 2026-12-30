@@ -15,13 +15,20 @@ class Tender < ApplicationRecord
     "awarded" => "Valor homologado preenchido",
     "no_deadline" => "Sem data de encerramento",
     "closed" => "Encerramento já passou",
-    "short_deadline" => "Menos de 2 dias úteis para propor"
+    "short_deadline" => "Menos de 2 dias úteis para propor",
+    "ai_discard" => "A IA sugeriu descartar"
   }.freeze
+  AI_STATUSES = { "pending" => "Aguardando a IA", "scored" => "Com nota", "failed" => "A IA falhou",
+                  "limit" => "Limite diário da IA", "unconfigured" => "IA não configurada" }.freeze
+  # Campos da nota da IA, zerados quando o texto muda (a triagem é refeita).
+  AI_FIELDS = %i[ai_error score score_adherence score_recurrence score_feasibility score_deadline score_value
+                 ai_justification ai_attention ai_discard_reason ai_model ai_scored_at ai_cost_usd ai_content_digest].freeze
   # Campos que definem a triagem por texto: mudou, a triagem é refeita do zero.
   CONTENT_FIELDS = %i[subject additional_info].freeze
   BRASILIA = ActiveSupport::TimeZone["America/Sao_Paulo"]
 
-  audited area: "licitacoes", activity: false, ignore: %w[raw content_digest last_seen_at last_run_id]
+  audited area: "licitacoes", activity: false,
+                ignore: %w[raw content_digest last_seen_at last_run_id ai_status ai_error ai_scored_at ai_cost_usd ai_content_digest ai_model]
   labeled_enum :status, { new: "Nova", analyzing: "Em análise", discarded: "Descartada", converted: "Virou oportunidade" }, prefix: :status
   labeled_enum :screening, { passed: "Passou no filtro", discarded: "Descartada pelo filtro" }, prefix: :screening
 
@@ -37,6 +44,15 @@ class Tender < ApplicationRecord
   scope :to_validate, -> { where(screening: "passed").or(where.not(status: "new")) }
   scope :filter_discarded, -> { where(screening: "discarded", status: "new") }
   scope :by_deadline, -> { order(Arel.sql("proposals_close_at ASC NULLS LAST"), :created_at) }
+  # Maior nota primeiro; sem nota no fim, pelo prazo.
+  scope :by_score, -> { order(Arel.sql("tenders.score DESC NULLS LAST, tenders.proposals_close_at ASC NULLS LAST"), :created_at) }
+  scope :without_score, -> { where.not(ai_status: "scored") }
+  # Para a IA avaliar: passou no filtro, ainda recebe proposta, o usuário não descartou nem
+  # converteu, e não tem nota para o texto atual (nova, falhou, limite, sem chave ou texto mudou).
+  scope :needing_score, lambda { |now = Time.current|
+    where(screening: "passed", status: %w[new analyzing]).where("proposals_close_at > ?", now)
+      .where("tenders.ai_status <> 'scored' OR tenders.ai_content_digest IS DISTINCT FROM tenders.content_digest")
+  }
 
   # Atributos a partir de uma contratação da API de consulta. Datas sem fuso, em horário de
   # Brasília (premissa: a documentação não diz; o servidor responde em -03:00). Valor zero ou
@@ -91,6 +107,42 @@ class Tender < ApplicationRecord
 
   def discard_reason_label
     DISCARD_REASONS[discard_reason]
+  end
+
+  # Aplica o resultado da triagem por palavra-chave e regra. Mudou o texto: a nota da IA é zerada e
+  # a licitação volta para a fila da IA. Passou nas regras e a IA já sugeriu descartar este texto:
+  # continua descartada, com o motivo da IA.
+  def apply_screening(result)
+    reset_ai! if ai_content_digest.present? && ai_content_digest != content_digest
+    if result.passed? && ai_discard? && ai_content_digest == content_digest
+      assign_attributes(screening: "discarded", discard_reason: "ai_discard", discard_detail: ai_discard_label, matched_keywords: result.matched_keywords)
+    else
+      assign_attributes(screening: result.passed? ? "passed" : "discarded", discard_reason: result.reason,
+                        discard_detail: result.detail, matched_keywords: result.matched_keywords)
+    end
+  end
+
+  # A IA sugeriu descartar: vai para Descartadas pelo filtro (se ainda estava aprovada).
+  def apply_ai_discard!
+    return unless ai_discard? && screening_passed?
+
+    update!(screening: "discarded", discard_reason: "ai_discard", discard_detail: ai_discard_label)
+  end
+
+  def ai_discard_label
+    TenderScoring::DISCARD_REASONS[ai_discard_reason]
+  end
+
+  def ai_status_label
+    AI_STATUSES[ai_status]
+  end
+
+  def scored?
+    ai_status == "scored" && score.present?
+  end
+
+  def reset_ai!
+    assign_attributes(AI_FIELDS.index_with(nil).merge(ai_status: "pending", ai_discard: false))
   end
 
   def deadline_passed?(now = Time.current)

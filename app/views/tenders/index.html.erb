@@ -5,17 +5,20 @@
 
 <%= form_with url: tenders_path, method: :get, class: "toolbar" do %>
   <%= status_filter :status, [ [ "todos", "Todas", @counts.values.sum ] ] + Tender::STATUS_LABELS.map { |k, v| [ k, v, @counts[k].to_i ] } %>
+  <span class="spacer"></span>
+  <%= status_filter :nota, [ [ "todos", "Com e sem nota" ], [ "sem", "Sem nota", @without_score ] ], label: "Filtrar pela nota" %>
 <% end %>
 
 <section class="card" aria-label="Dispensas para validar">
   <% if @tenders.any? %>
     <div class="table-wrap">
       <table class="table cards">
-        <thead><tr><th>Objeto</th><th>Órgão</th><th>Município/UF</th><th>Valor estimado</th><th>Prazo</th><th>Status</th></tr></thead>
+        <thead><tr><th>Nota</th><th>Objeto</th><th>Órgão</th><th>Município/UF</th><th>Valor estimado</th><th>Prazo</th><th>Status</th></tr></thead>
         <tbody>
           <% @tenders.each do |tender| %>
             <tr data-href="<%= tender_path(tender) %>" class="<%= 'inactive' if tender.deadline_passed? %>">
-              <td data-label="Objeto"><%= link_to tender.subject.truncate(140), tender, class: "strong" %><span class="cell-sub"><%= tender.matched_keywords.join(", ") %></span></td>
+              <td data-label="Nota" class="nowrap"><%= tender_score_badge(tender) %><% if (note = tender_score_note(tender)) %><span class="cell-sub"><%= note.truncate(40) %></span><% end %></td>
+              <td data-label="Objeto"><%= link_to tender.subject.truncate(140), tender, class: "strong" %><span class="cell-sub"><%= tender.scored? ? tender.ai_justification.to_s.truncate(120) : tender.matched_keywords.join(", ") %></span></td>
               <td data-label="Órgão"><%= tender.agency_name || "—" %><% if tender.unit_name %><span class="cell-sub"><%= tender.unit_name %></span><% end %></td>
               <td data-label="Município/UF" class="nowrap"><%= tender.location || "—" %></td>
               <td data-label="Valor estimado" class="mono nowrap"><%= tender_value(tender.estimated_value_cents) %></td>
