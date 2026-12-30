@@ -145,6 +145,48 @@ RSpec.describe TenderRadar do
       .to have_enqueued_job(Turbo::Streams::BroadcastStreamJob).at_least(4).times
   end
 
+  describe "nota por IA" do
+    before { configure_ai }
+
+    it "depois de ler as páginas, a IA avalia o que passou e a rodada conta as chamadas, a nota alta e o custo" do
+      ai = FakeAnthropicClient.new(ai_reply(aderencia: 35), ai_reply(aderencia: 2, recorrencia: 2, viabilidade: 2))
+      scoring = ->(run) { TenderScoring.new(run: run, client: ai, now: now) }
+      reserved = TenderRun.reserve!(trigger: "manual", now: now)
+      pages = FakePncpClient.new([ pncp_item(seq: 1), pncp_item(seq: 2, "dataEncerramentoProposta" => "2027-01-20T10:00:00"), irrelevant(seq: 3) ])
+
+      run = radar(pages, run: reserved, scoring: scoring.call(reserved)).run
+
+      expect(ai.requests.size).to eq(2)
+      expect(run).to have_attributes(status: "complete", ai_count: 2, high_score_count: 1, ai_failed_count: 0)
+      expect(run.ai_cost_usd).to eq(BigDecimal("0.00054"))
+      expect(Tender.order(:sequence_number).pluck(:score)).to eq([ 85, 25 ])
+    end
+
+    it "rodada repetida não chama a IA de novo para o mesmo texto" do
+      ai = FakeAnthropicClient.new(ai_reply)
+      first = TenderRun.reserve!(trigger: "manual", now: now)
+      radar(FakePncpClient.new([ pncp_item(seq: 1) ]), run: first, scoring: TenderScoring.new(run: first, client: ai, now: now)).run
+
+      second = TenderRun.reserve!(trigger: "manual", now: now + 1.minute)
+      radar(FakePncpClient.new([ pncp_item(seq: 1, "valorTotalEstimado" => 30_000) ]), run: second,
+                                scoring: TenderScoring.new(run: second, client: ai, now: now)).run
+
+      expect(ai.requests.size).to eq(1)
+      expect(Tender.sole).to have_attributes(ai_status: "scored", score: 80, estimated_value_cents: 3_000_000)
+      expect(second.reload).to have_attributes(ai_count: 0, high_score_count: 1)
+    end
+
+    it "a IA falhou: a dispensa fica sem nota, na lista, e a rodada registra a falha" do
+      reserved = TenderRun.reserve!(trigger: "manual", now: now)
+      run = radar(FakePncpClient.new([ pncp_item(seq: 1) ]), run: reserved,
+                                     scoring: TenderScoring.new(run: reserved, client: FakeAnthropicClient.new(ai_reply(text: "{}")), now: now)).run
+
+      expect(run).to have_attributes(status: "complete", ai_count: 1, ai_failed_count: 1)
+      expect(Tender.sole).to have_attributes(screening: "passed", ai_status: "failed", score: nil)
+      expect(Tender.to_validate).to include(Tender.sole)
+    end
+  end
+
   it "registra quem pediu o Buscar agora" do
     user = create(:user)
     run = radar(FakePncpClient.new([]), trigger: "manual", user: user).run

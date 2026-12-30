@@ -47,6 +47,44 @@ RSpec.describe "Radar de licitações" do
     end
   end
 
+  describe "nota por IA na lista e no detalhe" do
+    before { sign_in admin }
+
+    it "ordena pela nota; sem nota aparece no fim, com o motivo, e tem filtro próprio" do
+      create(:tender, subject: "Nota média", score: 62, ai_status: "scored", ai_justification: "Combina em parte.")
+      create(:tender, subject: "Nota alta", score: 91, ai_status: "scored", ai_justification: "Sistema sob medida e recorrente.")
+      create(:tender, subject: "Ainda sem nota", ai_status: "failed", ai_error: "Resposta inválida da IA: JSON malformado")
+
+      get tenders_path
+      body = response.body
+      expect(body.index("Nota alta")).to be < body.index("Nota média")
+      expect(body.index("Nota média")).to be < body.index("Ainda sem nota")
+      expect(body).to include("91", "Sistema sob medida e recorrente.", "Sem nota", "Resposta inválida da IA")
+
+      get tenders_path(nota: "sem")
+      expect(response.body).to include("Ainda sem nota")
+      expect(response.body).not_to include("Nota alta")
+    end
+
+    it "detalhe mostra as notas parciais, a justificativa, o ponto de atenção e o descarte sugerido" do
+      tender = create(:tender, ai_status: "scored", score: 55, score_adherence: 5, score_recurrence: 15, score_feasibility: 16, score_deadline: 12,
+                               score_value: 7, ai_justification: "Licença de software pronto.", ai_attention: "Não é desenvolvimento.",
+                               ai_discard: true, ai_discard_reason: "licenca_terceiros", ai_model: "claude-haiku-5-5", ai_cost_usd: BigDecimal("0.00027"),
+                               ai_scored_at: Time.current, screening: "discarded", discard_reason: "ai_discard", discard_detail: "Licença de software de terceiros")
+
+      get tender_path(tender)
+      expect(response.body).to include("Nota da IA", "5 de 35", "15 de 20", "16 de 20", "12 de 15", "7 de 10", "Licença de software pronto.",
+                                       "Não é desenvolvimento.", "A IA sugeriu descartar", "Licença de software de terceiros", "claude-haiku-5-5",
+                                       "US$ 0,0003", "O total é somado pelo Admin")
+    end
+
+    it "sem nota no detalhe, com o motivo" do
+      tender = create(:tender, ai_status: "limit", ai_error: "Limite diário de 100 chamadas atingido")
+      get tender_path(tender)
+      expect(response.body).to include("Limite diário da IA", "Limite diário de 100 chamadas atingido", "A IA avalia na próxima rodada")
+    end
+  end
+
   describe "resultado da última rodada" do
     before { sign_in admin }
 
@@ -55,6 +93,17 @@ RSpec.describe "Radar de licitações" do
       get tenders_path
       expect(response.body).to include("Última rodada", "Completa", "877", "34", "26")
       expect(response.body).not_to include("ficou incompleta", "falhou")
+    end
+
+    it "mostra os números da IA e avisa quando ela falhou ou não está configurada" do
+      create(:tender_run, ai_count: 26, ai_failed_count: 2, high_score_count: 7, ai_cost_usd: BigDecimal("0.4211"))
+      get tenders_path
+      expect(response.body).to include("Avaliadas pela IA", "26 (2 com falha)", "Nota 60 ou mais", "7", "US$ 0,42",
+                                       "A IA falhou em 2 dispensas", "IA não configurada")
+
+      configure_ai
+      get tenders_path
+      expect(response.body).not_to include("IA não configurada")
     end
 
     it "alerta quando ficou incompleta, com as páginas que faltaram" do
@@ -165,6 +214,59 @@ RSpec.describe "Radar de licitações" do
       expect(response.body).not_to include(%(action="#{tender_runs_path}"))
       post tender_runs_path
       expect(response).to have_http_status(:forbidden)
+    end
+  end
+
+  describe "inteligência artificial em Configurações" do
+    before { sign_in admin }
+
+    it "o padrão é o Claude Haiku 5.5, com o preço dele" do
+      expect(AiSetting.current).to have_attributes(model: "claude-haiku-5-5", input_usd_per_mtok: BigDecimal("0.1"), output_usd_per_mtok: BigDecimal("0.5"))
+      get admin_settings_path(aba: "ia")
+      expect(response.body).to include(%(value="claude-haiku-5-5"), %(value="0,1"), %(value="0,5"))
+    end
+
+    it "salva modelo, preços e a chave criptografada; a chave nunca volta para a tela" do
+      patch admin_ai_setting_path, params: { ai_setting: { model: " claude-sonnet-5-5 ", api_key: " sk-ant-api03-segredo-a1b2 ", input_usd_per_mtok: "2", output_usd_per_mtok: "10,5" } }
+
+      setting = AiSetting.current
+      expect(setting).to have_attributes(model: "claude-sonnet-5-5", api_key: "sk-ant-api03-segredo-a1b2", api_key_hint: "…a1b2",
+                                         input_usd_per_mtok: BigDecimal("2"), output_usd_per_mtok: BigDecimal("10.5"))
+      raw = ActiveRecord::Base.connection.select_value("SELECT api_key FROM ai_settings")
+      expect(raw).not_to include("segredo")
+
+      get admin_settings_path(aba: "ia")
+      expect(response.body).to include("Inteligência artificial", "Configurada", "Termina em …a1b2", "claude-sonnet-5-5", %(value="10,5"))
+      expect(response.body).not_to include("segredo")
+      logs = AuditLog.where(auditable: setting).map { |log| log.attributes.to_json }.join
+      expect(logs).to include("…a1b2")
+      expect(logs).not_to include("segredo")
+    end
+
+    it "chave em branco mantém a atual; apagar desliga a IA" do
+      configure_ai(api_key: "sk-ant-original-9999")
+      patch admin_ai_setting_path, params: { ai_setting: { model: "claude-haiku-5-5", api_key: "" } }
+      expect(AiSetting.current.api_key).to eq("sk-ant-original-9999")
+
+      delete api_key_admin_ai_setting_path
+      expect(AiSetting.current).to have_attributes(api_key: nil, api_key_hint: nil, configured?: false)
+    end
+
+    it "modelo inválido não salva" do
+      patch admin_ai_setting_path, params: { ai_setting: { model: "Opus 5.5!" } }
+      expect(flash[:alert]).to include("ID do modelo")
+    end
+
+    it "limite diário e nota mínima ficam na aba do radar" do
+      patch admin_settings_path, params: { aba: "radar", settings: { tender_ai_daily_limit: "40", tender_min_score: "70" } }
+      expect([ Setting[:tender_ai_daily_limit], Setting[:tender_min_score] ]).to eq([ 40, 70 ])
+    end
+
+    it "só quem tem nível total em Administração troca a chave" do
+      sign_in create(:user, role: create(:role, permissions: { "administracao" => "edit" }))
+      patch admin_ai_setting_path, params: { ai_setting: { api_key: "sk-ant-intruso" } }
+      expect(response).to have_http_status(:forbidden)
+      expect(AiSetting.current.api_key).to be_nil
     end
   end
 

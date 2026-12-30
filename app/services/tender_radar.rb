@@ -9,14 +9,18 @@
 #   mais de 2 horas vira Falhou antes. Rodada reservada que não está mais em andamento não roda.
 # - Página que falha de vez (Pncp::Client já repetiu) fica em failed_pages e a rodada segue; termina
 #   Incompleta. Sem a 1ª página não há total de páginas: Falhou.
+# - Depois de ler as páginas, a IA dá nota ao que passou no filtro e ainda não tem nota do texto
+#   atual (TenderScoring), até o limite diário.
 # - Rodar de novo não duplica (única pelo número de controle) nem mexe no status decidido.
 #   Prazo, valor e situação são atualizados e as regras reaplicadas; mudou o objeto ou a informação
 #   complementar, a triagem é refeita.
 class TenderRadar
   PAGE_PAUSE = 2
 
-  def initialize(client: Pncp::Client.new, now: Time.current, trigger: "schedule", user: nil, run: nil, sleeper: ->(seconds) { sleep(seconds) })
+  def initialize(client: Pncp::Client.new, now: Time.current, trigger: "schedule", user: nil, run: nil, scoring: nil,
+                 sleeper: ->(seconds) { sleep(seconds) })
     @client = client
+    @scoring_override = scoring
     @reserved = run
     @now = now
     @trigger = trigger
@@ -29,6 +33,7 @@ class TenderRadar
     return unless @run
 
     @screening = TenderScreening.new(now: @now)
+    @scoring = @scoring_override || TenderScoring.new(run: @run, now: @now)
     first = fetch(1)
     return finish("failed", "O PNCP não respondeu a 1ª página: #{@last_error}") unless first
 
@@ -39,6 +44,7 @@ class TenderRadar
       page = fetch(number)
       page ? ingest(page) : @run.update!(failed_pages: @run.failed_pages + [ number ])
     end
+    score
     finish(@run.failed_pages.any? ? "incomplete" : "complete")
   rescue StandardError => e
     Rails.error.report(e, handled: true, context: { tender_run_id: @run&.id })
@@ -85,9 +91,8 @@ class TenderRadar
     return [ :skipped, false ] if tender.new_record? && !result.keyword?
 
     created = tender.new_record?
-    tender.assign_attributes(attrs.merge(screening: result.passed? ? "passed" : "discarded", discard_reason: result.reason,
-                                         discard_detail: result.detail, matched_keywords: result.matched_keywords,
-                                         last_run: @run, last_seen_at: @now))
+    tender.assign_attributes(attrs.merge(last_run: @run, last_seen_at: @now))
+    tender.apply_screening(result)
     tender.first_run ||= @run
     tender.save!
     [ category(result), created ]
@@ -100,6 +105,13 @@ class TenderRadar
     return :excluded if result.reason == "excluded_term"
 
     result.passed? ? :passed : :keyword
+  end
+
+  # Nota da IA para as que passaram e ainda não têm nota do texto atual, depois de ler as páginas.
+  # high_score_count: as vistas nesta rodada que estão aprovadas com nota mínima ou mais.
+  def score
+    @scoring.score_pending
+    @run.update!(high_score_count: Tender.screening_passed.where(last_run: @run).where(score: Setting[:tender_min_score].to_i..).count)
   end
 
   def finish(status, error = nil)

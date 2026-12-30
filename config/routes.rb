@@ -244,6 +244,10 @@ Rails.application.routes.draw do
     resources :audit_logs, path: "logs", only: :index
     resources :services, path: "service-catalog", except: %i[show destroy]
     resource :settings, only: %i[show update]
+    # Provedor de IA (chave da Anthropic, modelo e preços), na aba Inteligência artificial de Configurações.
+    resource :ai_setting, path: "ai-settings", only: :update do
+      delete :api_key, action: :destroy_api_key, path: "api-key"
+    end
   end
 
   # Servidor MCP, para o conector do Claude (docs/specs/mcp-comercial/README.md).

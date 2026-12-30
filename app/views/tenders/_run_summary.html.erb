@@ -1,5 +1,5 @@
 <% if current_run %>
-  <div class="callout" role="status"><span><b class="strong">Busca em andamento</b> desde <%= l(current_run.started_at, format: "%H:%M") %> · <%= current_run.total_pages ? "#{current_run.pages_read} de #{current_run.total_pages} páginas" : "lendo a 1ª página" %> · <%= current_run.fetched_count %> dispensas lidas<%= " · #{pluralize(current_run.failed_pages.size, 'página sem resposta', plural: 'páginas sem resposta')}" if current_run.failed_pages.any? %>. A tela se atualiza sozinha. O PNCP falha com frequência e cada página é repetida até 5 vezes, então uma página pode levar até 2 minutos.</span></div>
+  <div class="callout" role="status"><span><b class="strong">Busca em andamento</b> desde <%= l(current_run.started_at, format: "%H:%M") %> · <%= current_run.total_pages ? "#{current_run.pages_read} de #{current_run.total_pages} páginas" : "lendo a 1ª página" %><%= " · IA: #{pluralize(current_run.ai_count, 'avaliação', plural: 'avaliações')}" if current_run.total_pages && current_run.pages_read + current_run.failed_pages.size >= current_run.total_pages %> · <%= current_run.fetched_count %> dispensas lidas<%= " · #{pluralize(current_run.failed_pages.size, 'página sem resposta', plural: 'páginas sem resposta')}" if current_run.failed_pages.any? %>. A tela se atualiza sozinha. O PNCP falha com frequência e cada página é repetida até 5 vezes, então uma página pode levar até 2 minutos.</span></div>
 <% end %>
 
 <% if last_run %>
@@ -7,6 +7,12 @@
     <div class="callout crit" role="alert"><span><b class="strong">A última rodada falhou</b> (<%= datetime_br(last_run.started_at) %>). <%= last_run.error_message %> A lista abaixo é da rodada anterior.</span></div>
   <% elsif last_run.status_incomplete? %>
     <div class="callout warn" role="alert"><span><b class="strong">A última rodada ficou incompleta</b> (<%= datetime_br(last_run.started_at) %>): <%= pluralize(last_run.failed_pages.size, "página não respondeu", plural: "páginas não responderam") %> (<%= last_run.failed_pages.to_sentence %>), mesmo depois de repetir. Dispensas dessas páginas podem estar faltando até a próxima rodada.</span></div>
+  <% end %>
+  <% if last_run.ai_failed_count.positive? %>
+    <div class="callout warn" role="alert"><span><b class="strong">A IA falhou em <%= pluralize(last_run.ai_failed_count, "dispensa", plural: "dispensas") %></b> nesta rodada. Elas ficam como "sem nota" na lista, com o motivo, e são avaliadas de novo na próxima rodada.</span></div>
+  <% end %>
+  <% unless AiSetting.current.configured? %>
+    <div class="callout warn" role="alert"><span><b class="strong">IA não configurada.</b> As dispensas ficam sem nota até você informar a chave da API da Anthropic em <%= link_to "Configurações → Inteligência artificial", admin_settings_path(aba: "ia") %>.</span></div>
   <% end %>
   <section class="card" aria-label="Última rodada">
     <div class="card-head">
@@ -19,6 +25,9 @@
       <div><dt>Com palavra-chave</dt><dd class="mono"><%= last_run.keyword_count %></dd></div>
       <div><dt>Passaram no filtro</dt><dd class="mono"><%= last_run.passed_count %></dd></div>
       <div><dt>Novas para validar</dt><dd class="mono"><%= last_run.new_count %></dd></div>
+      <div><dt>Avaliadas pela IA</dt><dd class="mono"><%= last_run.ai_count %><%= " (#{last_run.ai_failed_count} com falha)" if last_run.ai_failed_count.positive? %></dd></div>
+      <div><dt>Nota <%= Setting[:tender_min_score] %> ou mais</dt><dd class="mono"><%= last_run.high_score_count %></dd></div>
+      <div><dt>Custo estimado da IA</dt><dd class="mono"><%= usd(last_run.ai_cost_usd) %></dd></div>
     </dl>
   </section>
 <% elsif !current_run %>

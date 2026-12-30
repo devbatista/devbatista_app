@@ -8,7 +8,9 @@ class TendersController < ApplicationController
     scope = policy_scope(Tender).to_validate
     @counts = scope.group(:status).count
     scope = scope.where(status: params[:status]) if Tender.statuses.key?(params[:status])
-    @tenders, @pager = paginate(scope.by_deadline)
+    @without_score = scope.without_score.count
+    scope = scope.without_score if params[:nota] == "sem"
+    @tenders, @pager = paginate(scope.by_score)
   end
 
   def discarded
