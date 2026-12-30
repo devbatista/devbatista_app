@@ -6,8 +6,16 @@
 <%= form_with url: tenders_path, method: :get, class: "toolbar" do %>
   <%= status_filter :status, [ [ "todos", "Todas", @counts.values.sum ] ] + Tender::STATUS_LABELS.map { |k, v| [ k, v, @counts[k].to_i ] } %>
   <span class="spacer"></span>
+  <%= preserved_filters(:uf, :nota_minima, :prazo) %>
+  <label class="sr-only" for="f-uf">UF</label>
+  <%= select_tag :uf, options_for_select(@states, params[:uf]), include_blank: "Todas as UFs", class: "select", id: "f-uf", onchange: "this.form.requestSubmit()" %>
+  <label class="sr-only" for="f-nota">Nota mínima</label>
+  <%= select_tag :nota_minima, options_for_select(TendersController::SCORE_FILTERS.invert, @min_score.to_s), class: "select", id: "f-nota", onchange: "this.form.requestSubmit()", disabled: params[:nota] == "sem" %>
+  <label class="sr-only" for="f-prazo">Prazo</label>
+  <%= select_tag :prazo, options_for_select(TendersController::DEADLINE_FILTERS.invert, params[:prazo]), include_blank: "Qualquer prazo", class: "select", id: "f-prazo", onchange: "this.form.requestSubmit()" %>
   <%= status_filter :nota, [ [ "todos", "Com e sem nota" ], [ "sem", "Sem nota", @without_score ] ], label: "Filtrar pela nota" %>
 <% end %>
+<p class="caption" style="margin:-4px 0 12px"><% if params[:nota] == "sem" %>Só as que estão sem nota da IA.<% else %>Nota <%= @min_score %> ou mais, e as que estão sem nota (elas nunca somem da lista). Ordem: maior nota primeiro.<% end %></p>
 
 <section class="card" aria-label="Dispensas para validar">
   <% if @tenders.any? %>
@@ -23,7 +31,7 @@
               <td data-label="Município/UF" class="nowrap"><%= tender.location || "—" %></td>
               <td data-label="Valor estimado" class="mono nowrap"><%= tender_value(tender.estimated_value_cents) %></td>
               <td data-label="Prazo"><%= tender_deadline(tender) %></td>
-              <td data-label="Status"><%= tender_status_badge(tender) %></td>
+              <td data-label="Status"><%= tender_status_badge(tender) %><% if tender.would_bid_label %><span class="cell-sub"><%= tender.would_bid_label %><%= " · atestado: #{tender.requires_certificate_label.downcase}" if tender.requires_certificate %></span><% end %></td>
             </tr>
           <% end %>
         </tbody>
@@ -31,6 +39,6 @@
     </div>
     <%= render "shared/pagination", pager: @pager %>
   <% else %>
-    <%= render "shared/empty", title: "Nenhuma dispensa para validar", text: "Quando uma rodada encontrar dispensas com palavra-chave e prazo para propor, elas aparecem aqui." %>
+    <%= render "shared/empty", title: "Nenhuma dispensa para validar", text: "Ajuste os filtros ou aguarde a próxima rodada: dispensas com palavra-chave e prazo para propor aparecem aqui." %>
   <% end %>
 </section>

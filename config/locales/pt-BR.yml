@@ -40,6 +40,12 @@ pt-BR:
       opportunity:
         one: Oportunidade
         other: Oportunidades
+      tender:
+        one: Licitação
+        other: Licitações
+      ai_setting:
+        one: Inteligência artificial
+        other: Inteligência artificial
       proposal:
         one: Proposta
         other: Propostas
@@ -209,6 +215,19 @@ pt-BR:
       setting:
         key: Configuração
         value: Valor
+      tender:
+        subject: Objeto
+        notes: Anotação
+        would_bid: Disputaria
+        requires_certificate: Exige atestado
+        user_discard_reason: Motivo do descarte
+        opportunity: Oportunidade
+        status: Status
+      ai_setting:
+        model: Modelo
+        api_key: Chave da API
+        input_usd_per_mtok: Preço da entrada
+        output_usd_per_mtok: Preço da saída
       lead:
         name: Nome
         company_name: Empresa

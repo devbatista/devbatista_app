@@ -1,0 +1,27 @@
+<% nav_location :lic %>
+<% breadcrumb ["Radar de licitações", tenders_path], ["Painel do teste"] %>
+
+<%= render "head", title: "Painel do teste" %>
+
+<%= form_with url: panel_tenders_path, method: :get, class: "toolbar" do %>
+  <nav class="seg" aria-label="Período">
+    <% TendersController::PANEL_PERIODS.each do |key, label| %>
+      <%= link_to label, panel_tenders_path(periodo: (key unless key == "tudo")), class: ("on" if @period == key), "aria-current": (@period == key ? "true" : nil) %>
+    <% end %>
+  </nav>
+  <span class="spacer"></span>
+  <label class="sr-only" for="p-de">De</label><%= date_field_tag :de, @dates.first, class: "input", id: "p-de" %>
+  <label class="sr-only" for="p-ate">Até</label><%= date_field_tag :ate, @dates.last, class: "input", id: "p-ate" %>
+  <button class="btn" type="submit">Aplicar</button>
+<% end %>
+
+<section class="card" aria-label="Números do teste">
+  <div class="card-head"><div><h2><%= date_br(@dates.first) %> a <%= date_br(@dates.last) %></h2><span class="caption"><%= pluralize(@numbers.runs, "rodada", plural: "rodadas") %><%= ", #{@numbers.problem_runs} incompleta(s) ou com falha" if @numbers.problem_runs.positive? %>. As dispensas contam uma vez, pela data em que o radar as guardou.</span></div></div>
+  <dl class="dl">
+    <div><dt>Total lido</dt><dd class="mono"><%= @numbers.read %></dd><span class="caption">Soma das rodadas: a mesma dispensa aberta conta em cada rodada que a leu</span></div>
+    <div><dt>Passaram nas palavras-chave</dt><dd class="mono"><%= @numbers.keyword %></dd></div>
+    <div><dt>Nota <%= @numbers.min_score %> ou mais</dt><dd class="mono"><%= @numbers.high_score %></dd></div>
+    <div><dt>Marquei "disputaria"</dt><dd class="mono"><%= @numbers.would_bid %></dd></div>
+    <div><dt>Disputaria e não exige atestado</dt><dd class="mono"><%= @numbers.would_bid_without_certificate %></dd><span class="caption">Marcadas "exige atestado: não"</span></div>
+  </dl>
+</section>

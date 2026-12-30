@@ -9,11 +9,24 @@
     <p class="lead"><%= [ @tender.unit_name, @tender.location ].compact.join(" · ") %></p>
   </div>
   <div class="actions">
-    <% if @tender.pncp_url %><%= link_to "Abrir no PNCP", @tender.pncp_url, class: "btn pri", target: "_blank", rel: "noopener" %><% end %>
+    <% if @tender.pncp_url %><%= link_to "Abrir no PNCP", @tender.pncp_url, class: "btn", target: "_blank", rel: "noopener" %><% end %>
+    <% if @tender.opportunity %>
+      <%= link_to "Ver oportunidade", edit_opportunity_path(@tender.opportunity), class: "btn pri" %>
+    <% elsif !@tender.status_discarded? && policy(@tender).convert? && policy(Opportunity).create? %>
+      <%= button_to opportunity_tender_path(@tender), class: "btn pri", form_class: "inline-form",
+                    form: { data: { turbo_confirm: "Criar a oportunidade no Comercial a partir desta dispensa? O órgão #{@tender.agency_name} vira empresa Prospect, se ainda não for." } },
+                    data: { turbo_submits_with: "Criando…" } do %><%= icon(:swap, size: 16, stroke: 1.8) %>Virar oportunidade<% end %>
+    <% end %>
   </div>
 </div>
 
 <div class="callout warn"><span>Exigência de atestado técnico e de documentos só se confirma no edital. O radar lê apenas a publicação no PNCP.</span></div>
+
+<% if @tender.status_converted? && @tender.opportunity %>
+  <div class="callout"><span><b class="strong">Virou oportunidade</b> em <%= datetime_br(@tender.converted_at) %>: <%= link_to @tender.opportunity.title, edit_opportunity_path(@tender.opportunity), class: "strong" %> (<%= @tender.opportunity.stage_label %>), com <%= link_to @tender.opportunity.company.trade_name, company_path(@tender.opportunity.company) %>.</span></div>
+<% elsif @tender.status_discarded? %>
+  <div class="callout crit"><span><b class="strong">Descartada por você:</b> <%= @tender.user_discard_reason %>.</span></div>
+<% end %>
 
 <% if @tender.screening_discarded? %>
   <div class="callout"><span><b class="strong">Descartada pelo filtro:</b> <%= @tender.discard_reason_label %><%= " (#{@tender.discard_detail})" if @tender.discard_detail.present? %>.</span></div>
@@ -36,7 +49,7 @@
           <span class="caption"><%= @tender.ai_model %> · <%= datetime_br(@tender.ai_scored_at) %><%= " · custo estimado #{usd(@tender.ai_cost_usd)}" if @tender.ai_cost_usd %></span>
         </div>
       <% else %>
-        <div class="card-body"><b class="strong"><%= @tender.ai_status_label %></b><% if @tender.ai_error.present? %><span class="cell-sub"><%= @tender.ai_error %></span><% end %>
+        <div class="card-body"><b class="strong"><%= @tender.ai_status_label %></b><% if @tender.ai_error.present? && !@tender.ai_error.start_with?(@tender.ai_status_label) %><span class="cell-sub"><%= @tender.ai_error %></span><% end %>
           <span class="caption" style="display:block;margin-top:6px"><%= @tender.screening_passed? ? "A IA avalia na próxima rodada." : "Só as que passam no filtro vão para a IA." %></span></div>
       <% end %>
     </section>
@@ -62,6 +75,43 @@
     </details>
   </div>
   <div class="stack">
+    <% editable = policy(@tender).update? %>
+    <section class="card" aria-label="Análise">
+      <div class="card-head"><div><h2>Análise</h2><span class="caption">Marcar uma dispensa nova a põe Em análise</span></div></div>
+      <%= form_with model: @tender, url: tender_path(@tender), method: :patch, class: "card-body form" do |f| %>
+        <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="fieldset-title" style="padding:0">Disputaria?</legend>
+          <div class="row wrap" style="gap:16px">
+            <label class="check"><%= f.radio_button :would_bid, "1", checked: @tender.would_bid == true, disabled: !editable %> Sim</label>
+            <label class="check"><%= f.radio_button :would_bid, "0", checked: @tender.would_bid == false, disabled: !editable %> Não</label>
+          </div>
+        </fieldset>
+        <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="fieldset-title" style="padding:0">Exige atestado?</legend>
+          <div class="row wrap" style="gap:16px">
+            <% Tender::REQUIRES_CERTIFICATE_LABELS.each do |value, label| %>
+              <label class="check"><%= f.radio_button :requires_certificate, value, disabled: !editable %> <%= label %></label>
+            <% end %>
+          </div>
+          <span class="hint">Confirme no edital</span>
+        </fieldset>
+        <div class="field"><%= f.label :notes, "Anotação" %><%= f.text_area :notes, class: "textarea", rows: 4, maxlength: 5000, disabled: !editable, placeholder: "O que você viu no edital, dúvidas, próximos passos" %></div>
+        <% if editable %><button class="btn pri" type="submit">Salvar análise</button><% end %>
+        <% if @tender.analyzed_at %><span class="caption">Marcada em <%= datetime_br(@tender.analyzed_at) %></span><% end %>
+      <% end %>
+    </section>
+    <% if editable && !@tender.status_converted? %>
+      <section class="card" aria-label="Descartar ou reabrir">
+        <% if @tender.status_discarded? %>
+          <div class="card-body"><%= button_to "Reabrir", reopen_tender_path(@tender), method: :patch, class: "btn", form_class: "inline-form" %><span class="caption" style="display:block;margin-top:6px">Volta para Em análise</span></div>
+        <% else %>
+          <div class="card-head"><h2>Descartar</h2></div>
+          <%= form_with url: discard_tender_path(@tender), method: :patch, class: "card-body form" do %>
+            <div class="field"><label for="t-motivo">Motivo <span class="req">*</span></label><%= text_field_tag :motivo, nil, class: "input", id: "t-motivo", list: "t-motivos", required: true, maxlength: 200 %>
+              <datalist id="t-motivos"><% Tender::USER_DISCARD_REASONS.each do |reason| %><option value="<%= reason %>"></option><% end %></datalist></div>
+            <button class="btn danger" type="submit">Descartar</button>
+          <% end %>
+        <% end %>
+      </section>
+    <% end %>
     <section class="card">
       <div class="card-head"><h2>Prazo e valores</h2></div>
       <dl class="dl" style="grid-template-columns:1fr">

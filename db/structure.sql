@@ -1211,10 +1211,20 @@ CREATE TABLE public.tenders (
     ai_scored_at timestamp(6) without time zone,
     ai_cost_usd numeric(10,6),
     ai_content_digest character varying,
+    notes text,
+    would_bid boolean,
+    requires_certificate character varying,
+    user_discard_reason character varying,
+    analyzed_at timestamp(6) without time zone,
+    converted_at timestamp(6) without time zone,
+    opportunity_id uuid,
     CONSTRAINT tenders_ai_status CHECK (((ai_status)::text = ANY ((ARRAY['pending'::character varying, 'scored'::character varying, 'failed'::character varying, 'limit'::character varying, 'unconfigured'::character varying])::text[]))),
+    CONSTRAINT tenders_converted_opportunity CHECK ((((status)::text = 'converted'::text) = (opportunity_id IS NOT NULL))),
     CONSTRAINT tenders_discard_reason CHECK ((((screening)::text = 'passed'::text) = (discard_reason IS NULL))),
+    CONSTRAINT tenders_requires_certificate CHECK (((requires_certificate IS NULL) OR ((requires_certificate)::text = ANY ((ARRAY['yes'::character varying, 'no'::character varying, 'unknown'::character varying])::text[])))),
     CONSTRAINT tenders_score_range CHECK (((score IS NULL) OR ((score >= 0) AND (score <= 100)))),
-    CONSTRAINT tenders_screening CHECK (((screening)::text = ANY ((ARRAY['passed'::character varying, 'discarded'::character varying])::text[])))
+    CONSTRAINT tenders_screening CHECK (((screening)::text = ANY ((ARRAY['passed'::character varying, 'discarded'::character varying])::text[]))),
+    CONSTRAINT tenders_user_discard_reason CHECK ((((status)::text <> 'discarded'::text) OR (user_discard_reason IS NOT NULL)))
 );
 
 
@@ -3140,6 +3150,13 @@ CREATE INDEX index_tenders_on_last_run_id ON public.tenders USING btree (last_ru
 
 
 --
+-- Name: index_tenders_on_opportunity_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_tenders_on_opportunity_id ON public.tenders USING btree (opportunity_id);
+
+
+--
 -- Name: index_tenders_on_pncp_control_number; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4224,6 +4241,14 @@ ALTER TABLE ONLY public.ticket_messages
 
 
 --
+-- Name: tenders fk_rails_e3e828f02b; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tenders
+    ADD CONSTRAINT fk_rails_e3e828f02b FOREIGN KEY (opportunity_id) REFERENCES public.opportunities(id);
+
+
+--
 -- Name: tickets fk_rails_e692bb4a5b; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4318,6 +4343,7 @@ ALTER TABLE ONLY public.leads
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261231150000'),
 ('20261231120000'),
 ('20261230120000'),
 ('20261208150000'),
