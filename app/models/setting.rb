@@ -28,7 +28,23 @@ class Setting < ApplicationRecord
     "pix_key" => "",
     "pix_receiver_name" => "",
     "pix_receiver_city" => "",
-    "bank_details" => ""
+    "bank_details" => "",
+    # Radar de licitações (docs/specs/radar-licitacoes)
+    "tender_keywords" => [ "software", "sistema", "site", "website", "portal", "aplicativo", "plataforma", "integração", "API",
+                           "automação", "chatbot", "inteligência artificial", "hospedagem", "desenvolvimento web", "WhatsApp",
+                           "manutenção de sistema", "suporte de software" ],
+    # Trechos que não contam como palavra-chave (ruído de "sistema", "portal", "site"…), tirados de dispensas reais.
+    "tender_exclusion_terms" => [ "Portal de Compras Públicas", "sistema Comprasnet", "sistema Compras", "sistema eletrônico", "neste sistema",
+                                  "nesse sistema", "pelo sistema", "no site", "on-site", "Sistema de Registro de Preços", "Sistema Registro de Preços", "Sistema Único de Saúde", "sistema prisional",
+                                  "sistema de ar-condicionado", "sistema de climatização", "sistema de refrigeração", "sistema de aquecimento",
+                                  "sistema de irrigação", "sistema elétrico", "sistema de energia solar", "sistema fotovoltaico",
+                                  "sistema hidráulico", "sistema de esgoto", "sistema de abastecimento", "sistema de drenagem",
+                                  "sistema de combate a incêndio", "sistema de alarme", "sistema de som", "sistema de iluminação",
+                                  "sistema de videomonitoramento", "sistema de CFTV", "sistema de travamento", "sistema de freio",
+                                  "sistema de exaustão", "sistema de proteção", "sistema de aspiração", "sistema de filtragem", "sistema de captação",
+                                  "sistema pluvial", "sistema diesel",
+                                  "plataforma elevatória", "hospedagem em estabelecimento hoteleiro", "hospedagem em hotel", "hospedagem hoteleira" ],
+    "tender_deadline_days" => 60
   }.freeze
 
   validates :key, presence: true, uniqueness: true, inclusion: { in: DEFAULTS.keys }
@@ -37,6 +53,8 @@ class Setting < ApplicationRecord
   validate :valid_pix_key, if: -> { key == "pix_key" && value.present? }
   validate :valid_invoice_draft_days, if: -> { key == "invoice_draft_days" }
   validate :valid_pix_lengths, if: -> { key.in?(%w[pix_receiver_name pix_receiver_city]) && value.present? }
+  validate :valid_tender_keywords, if: -> { key == "tender_keywords" }
+  validate :valid_tender_deadline_days, if: -> { key == "tender_deadline_days" }
 
   def self.[](key)
     key = key.to_s
@@ -78,6 +96,15 @@ class Setting < ApplicationRecord
 
   def valid_invoice_draft_days
     errors.add(:base, "Antecedência do rascunho automático: de 1 a 30 dias") unless value.to_i.between?(1, 30)
+  end
+
+  # Sem palavra-chave, nada passaria no filtro do radar.
+  def valid_tender_keywords
+    errors.add(:base, "Radar de licitações: informe ao menos uma palavra-chave") if Array(value).compact_blank.empty?
+  end
+
+  def valid_tender_deadline_days
+    errors.add(:base, "Radar de licitações: dias à frente de 1 a 180") unless value.to_i.between?(1, 180)
   end
 
   # DDD + número, sem o 55: 10 dígitos (fixo) ou 11 (celular).

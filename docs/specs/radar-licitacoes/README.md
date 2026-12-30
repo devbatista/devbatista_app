@@ -1,0 +1,72 @@
+# Radar de licitações — v1 (PR 1: busca, dados, filtro e lista)
+
+Dezembro de 2026 · Busca diária das dispensas eletrônicas abertas no PNCP, no Brasil todo. O radar separa as que combinam com a DevBatista e mostra numa tela de validação. Quem decide o que vira oportunidade no Comercial é o administrador; o radar nunca cria sozinho.
+
+A entrega vem em quatro PRs, nesta ordem: (1) busca, dados, filtro por palavra-chave e lista simples; (2) nota por IA; (3) validação completa, "Virar oportunidade" e painel do teste; (4) avisos por e-mail e WhatsApp. Este documento cobre o PR 1 e as decisões já tomadas para os outros.
+
+## Decisões
+
+| Tema | Decisão |
+| --- | --- |
+| Fonte | `GET https://pncp.gov.br/api/consulta/v1/contratacoes/proposta`, só o que ainda recebe proposta. `codigoModalidadeContratacao=8` (Dispensa, conferido na tabela `/api/pncp/v1/modalidades`), sem `uf`, `tamanhoPagina=50`, `dataFinal` = hoje + N dias (Configurações, padrão 60). `/contratacoes/publicacao` não é usado: quase tudo de software ali já estava homologado |
+| Volume | Em 30/12/2026: 877 dispensas abertas, 18 páginas |
+| Datas | A API manda data e hora sem fuso, e nem o swagger nem o manual dizem qual é (o manual não abriu: ECONNRESET). **Premissa: horário de Brasília**, porque o servidor responde os próprios timestamps em `-03:00`. Gravadas como `America/Sao_Paulo` |
+| Situação | `situacaoCompraId`: 1 Divulgada no PNCP, 2 Revogada, 3 Anulada, 4 Suspensa. A própria busca de propostas abertas devolve anuladas, suspensas e até homologadas |
+| Falhas do PNCP | Erro 500, timeout e 429 são frequentes (429 mesmo com 1 s entre páginas). Cada página tem até 5 tentativas, com espera de 2, 4, 8 e 16 s; no 429, de 10, 20, 40 e 80 s, ou o `Retry-After` (até 120 s). Timeout de 10 s para conectar e 30 s para ler. 204 é página vazia. 2 s de pausa entre páginas |
+| Rodada incompleta | Página que falha de vez fica em `failed_pages` e a rodada segue, terminando **Incompleta**. Sem a 1ª página não há total de páginas, e a rodada **Falhou**. A tela nunca mostra uma rodada incompleta como completa |
+| Agenda | `config/schedule.yml`: `40 6 * * 1-5 America/Sao_Paulo`. Em feriado nacional, o job não roda (`BusinessCalendar`) |
+| Concorrência | Uma rodada por vez: índice único parcial em `tender_runs.status = 'running'`, então a segunda não nasce. Rodada "em andamento" há mais de 2 h vira Falhou na próxima. O job não tem retry do Sidekiq |
+| O que é guardado | Só o que tem alguma palavra-chave, inclusive o que depois cai numa regra ou num termo que exclui (vai para a aba Descartadas pelo filtro, para conferência). Do resto, só a contagem na rodada |
+| Rodar de novo | Única por `numeroControlePNCP`. Prazo, valor e situação são atualizados e as regras reaplicadas a cada rodada. Se o objeto ou a informação complementar mudar (`content_digest`), a triagem é refeita. Status, e nas próximas fases anotação, marcações e oportunidade, nunca são tocados pela busca |
+| Valor | Zero ou ausente fica `nil` e aparece como "Não informado", nunca R$ 0,00. Em centavos, `bigint` |
+| Licitação sumiu da busca | Fica com o último estado. "Prazo encerrado" é calculado pela data |
+| Nomes | Código em inglês, como no resto do projeto: `Tender` (licitação) e `TenderRun` (rodada). Rotas `/tenders` e `/tender-runs` |
+| Menu e acesso | Item próprio "Radar de licitações", fora do Comercial. Área nova `licitacoes` na matriz: o administrador tem acesso total, os outros perfis começam sem acesso. "Buscar agora" exige escrita |
+| IA (PR 2) | API da Anthropic chamada direto do Rails, com `Net::HTTP` e sem gem nova. **Modelo e chave configuráveis no painel**, não por ENV. A chave fica numa tabela própria, criptografada com `encrypts` (como o token do WhatsApp) e fora da auditoria com o valor. A tela mostra só os 4 últimos caracteres. É uma exceção à regra "o Rails nunca chama a API do Claude" do escritório de agentes |
+| Órgão e oportunidade (PR 3) | O órgão vira uma empresa Prospect, achada pelo CNPJ ou criada com a razão social, o município e a UF. A oportunidade nasce na etapa Proposta, com o valor estimado e o próximo passo "Enviar proposta" no encerramento |
+
+## Filtro por palavra-chave e regra (sem custo)
+
+`TenderScreening`, com as duas listas em **Administração → Configurações → Radar de licitações** (uma por linha, sem deploy).
+
+**Palavras-chave.** Buscadas no objeto e na informação complementar, sem diferenciar acento nem maiúscula, por palavra inteira. Cada palavra do termo aceita o plural simples: sistema → sistemas, integração → integrações, hospedagem → hospedagens. Palavras de um campo não se juntam com as do outro.
+
+**Termos que excluem.** É o trecho que não conta como palavra-chave. Ele sai do texto antes da busca:
+
+- "sistema de ar-condicionado" tira o "sistema" desse trecho, mas "software e manutenção do sistema de ar-condicionado" continua passando, pelo "software";
+- "Portal de Compras Públicas", o prefixo de dezenas de objetos, deixa de contar como "portal";
+- se a palavra-chave só aparecia nesses trechos, a dispensa é descartada com o motivo "Termo que exclui" e o termo.
+
+A lista inicial saiu de 727 dispensas reais: textos padrão das plataformas ("no sistema Comprasnet", "pelo sistema", "Sistema de Registro de Preços", "Sistema Único de Saúde", "no site") e sistemas que não são de software (ar-condicionado, irrigação, elétrico, hidráulico, drenagem, exaustão etc.). Com ela, das 727, 34 têm palavra-chave e 26 passam no filtro. O ruído que sobra (licença de software de terceiros, relógio de ponto, impressão) é trabalho da nota por IA.
+
+**Regras**, nesta ordem, para o que tem palavra-chave:
+
+| Motivo | Regra |
+| --- | --- |
+| Situação no PNCP | Suspensa, revogada ou anulada |
+| Valor homologado preenchido | `valorTotalHomologado` maior que zero |
+| Sem data de encerramento | `dataEncerramentoProposta` vazia |
+| Encerramento já passou | Encerramento até agora |
+| Menos de 2 dias úteis para propor | O encerramento precisa cair no 2º dia útil depois de hoje ou mais tarde. Numa segunda-feira, encerramento na terça é descartado e na quarta passa |
+
+**Dias úteis** (`BusinessCalendar`): segunda a sexta, menos os feriados nacionais (fixos, Sexta-feira Santa, Carnaval e Corpus Christi, calculados pela Páscoa). Carnaval e Corpus Christi são ponto facultativo, mas contam como feriado, o que deixa o prazo mais conservador. Feriados estaduais e municipais ficam de fora.
+
+## Modelo de dados
+
+| Tabela | Conteúdo |
+| --- | --- |
+| `tender_runs` | `status` (`running` Em andamento · `complete` Completa · `incomplete` Incompleta · `failed` Falhou), `trigger` (`schedule` · `manual`), `user_id` (quem clicou em Buscar agora), `started_at`, `finished_at`, `deadline_until` (o `dataFinal`), `total_pages`, `pages_read`, `failed_pages` (array), `fetched_count` (lidas), `keyword_count` (passaram nas palavras-chave, já sem os termos que excluem), `passed_count` (passaram também nas regras), `new_count` (novas que passaram, para validar), `ai_count`, `high_score_count` e `ai_cost_usd` (PR 2), `error_message` |
+| `tenders` | `pncp_control_number` (único), `subject` (objeto), `additional_info`, `agency_name`, `agency_cnpj`, `unit_name`, `city`, `state`, `estimated_value_cents`, `awarded_value_cents`, `proposals_open_at`, `proposals_close_at`, `published_at`, `situation_id`, `situation_name`, `instrument_type`, `legal_basis`, `year`, `sequence_number`, `source_url`, `raw` (o JSON original), `content_digest`, `screening` (`passed` · `discarded`), `discard_reason`, `discard_detail`, `matched_keywords`, `status` (`new` Nova · `analyzing` Em análise · `discarded` Descartada · `converted` Virou oportunidade), `first_run_id`, `last_run_id`, `last_seen_at` |
+
+Check constraints: status da rodada nos quatro valores; `screening` em `passed`/`discarded`; `discard_reason` preenchido se e só se descartada. `Tender` é auditado (área `licitacoes`, sem o `raw`, o `content_digest` e o "visto por último").
+
+## Telas
+
+- **`/tenders` · Para validar.** O que passou no filtro, mais o que você já tocou (status diferente de Nova), mesmo que a triagem tenha mudado depois. Mostra objeto (com as palavras-chave encontradas), órgão, município/UF, valor estimado, prazo (data, hora e quantos dias faltam) e status, ordenado pelo prazo (no PR 2, pela nota). Filtro por status. "Prazo encerrado" aparece pela data.
+- **Topo (as duas abas).** Mostra a rodada em andamento, com o progresso, e a última rodada terminada, com os números. Há um alerta visível quando ela ficou incompleta (com as páginas que faltaram) ou falhou (com o erro). O botão "Buscar agora" (`POST /tender-runs`) fica desligado com uma rodada em andamento.
+- **`/tenders/discarded` · Descartadas pelo filtro.** O que tinha palavra-chave e caiu num termo que exclui ou numa regra, com o motivo e o detalhe. Filtro por motivo.
+- **`/tenders/:id` · Detalhe.** Objeto, informação complementar, triagem, prazo e valores, dados da dispensa e o JSON original. Tem o link do edital, `https://pncp.gov.br/app/editais/CNPJ/ANO/SEQUENCIAL` (CNPJ só com dígitos, sequencial sem zeros à esquerda), e o aviso de que atestado e documentos só se confirmam no edital.
+
+## Fora desta versão
+
+Pregão, envio de proposta, cadastro em portal de compras, download e leitura de edital, comparação entre valor estimado e homologado.

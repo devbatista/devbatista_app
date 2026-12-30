@@ -6,9 +6,14 @@
 
 # Só upgrade-insecure-requests: o navegador troca qualquer http:// de imagem, script ou formulário
 # por https://, evitando o aviso de "conexão não segura" por conteúdo misto. Não restringe origens.
-Rails.application.configure do
-  config.content_security_policy do |policy|
-    policy.upgrade_insecure_requests true
+# Só em produção: em desenvolvimento (http://localhost:3847, no Docker) o navegador trocaria por
+# https:// também o redirecionamento que o Turbo segue depois de um formulário, e a tela parava sem
+# aviso (ERR_SSL_PROTOCOL_ERROR).
+if Rails.env.production?
+  Rails.application.configure do
+    config.content_security_policy do |policy|
+      policy.upgrade_insecure_requests true
+    end
   end
 end
 

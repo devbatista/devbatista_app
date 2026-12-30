@@ -8,6 +8,7 @@ class Role < ApplicationRecord
   AREAS = {
     "dashboard" => "Dashboard",
     "comercial" => "Comercial",
+    "licitacoes" => "Radar de licitações",
     "marketing" => "Marketing",
     "whatsapp" => "WhatsApp",
     "agentes" => "Agentes IA",

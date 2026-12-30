@@ -61,6 +61,13 @@ Rails.application.routes.draw do
     get "pipeline", to: "pipeline#show", as: :pipeline
   end
 
+  # Radar de licitações (/tenders, docs/specs/radar-licitacoes), separado do Comercial: a lista de
+  # validação, as descartadas pelo filtro (/tenders/discarded) e o "Buscar agora" (POST /tender-runs).
+  resources :tenders, only: %i[index show] do
+    get :discarded, on: :collection
+  end
+  resources :tender_runs, path: "tender-runs", only: :create
+
   # Marketing → Visitas do site (/marketing/site-visits, docs/specs/visitas-do-site), só leitura.
   scope module: :marketing, path: "marketing" do
     resources :site_visits, path: "site-visits", only: :index

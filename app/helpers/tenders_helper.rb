@@ -1,0 +1,33 @@
+# Radar de licitações (docs/specs/radar-licitacoes).
+module TendersHelper
+  TENDER_STATUS_TONES = { "new" => "info", "analyzing" => "blue", "discarded" => "mute", "converted" => "good" }.freeze
+  RUN_STATUS_TONES = { "running" => "blue", "complete" => "good", "incomplete" => "warn", "failed" => "crit" }.freeze
+
+  # Valor zero ou ausente nunca aparece como R$ 0,00.
+  def tender_value(cents)
+    cents ? brl(cents) : tag.span("Não informado", class: "caption")
+  end
+
+  # "Encerrado" é calculado pela data, não é um status gravado.
+  def tender_status_badge(tender)
+    return status_badge("Prazo encerrado", "mute") if tender.deadline_passed? && tender.status_new?
+
+    status_badge(tender.status_label, TENDER_STATUS_TONES[tender.status])
+  end
+
+  def tender_deadline(tender)
+    return tag.span("Sem data", class: "caption") unless tender.proposals_close_at
+
+    days = tender.days_left
+    note = if tender.deadline_passed? then "encerrado"
+    elsif days.zero? then "encerra hoje"
+    elsif days == 1 then "falta 1 dia"
+    else "faltam #{days} dias"
+    end
+    safe_join([ tag.span(datetime_br(tender.proposals_close_at), class: "mono nowrap"), tag.span(note, class: "cell-sub") ])
+  end
+
+  def tender_run_badge(run)
+    status_badge(run.status_label, RUN_STATUS_TONES[run.status])
+  end
+end

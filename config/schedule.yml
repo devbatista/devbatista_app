@@ -24,3 +24,8 @@ recorrencias:
   cron: "0 6 * * * America/Sao_Paulo"
   class: "RecurrenceJob"
   description: "Gera os títulos recorrentes, marca vencidos e atualiza o câmbio das despesas"
+
+radar_licitacoes:
+  cron: "40 6 * * 1-5 America/Sao_Paulo"
+  class: "TenderRadarJob"
+  description: "Radar de licitações: dispensas com proposta aberta no PNCP (dias úteis; feriado nacional não roda)"
