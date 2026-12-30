@@ -16,8 +16,18 @@ RSpec.describe TenderRadarJob do
 
       user = create(:user)
       described_class.perform_now("manual", user.id)
-      expect(TenderRadar).to have_received(:new).with(trigger: "manual", user: user)
+      expect(TenderRadar).to have_received(:new).with(trigger: "manual", user: user, run: nil)
     end
+  end
+
+  it "continua a rodada reservada no Buscar agora" do
+    user = create(:user)
+    run = TenderRun.reserve!(trigger: "manual", user: user)
+    radar = instance_double(TenderRadar, run: run)
+    allow(TenderRadar).to receive(:new).and_return(radar)
+
+    described_class.perform_now("manual", user.id, run.id)
+    expect(TenderRadar).to have_received(:new).with(trigger: "manual", user: user, run: run)
   end
 
   it "não repete pelo Sidekiq" do

@@ -6,9 +6,13 @@ class TenderRadarJob < ApplicationJob
   queue_as :default
   sidekiq_options retry: false
 
-  def perform(trigger = "schedule", user_id = nil)
+  # run_id: a rodada reservada no clique do "Buscar agora" (TenderRun.reserve!).
+  def perform(trigger = "schedule", user_id = nil, run_id = nil)
     return if trigger == "schedule" && !BusinessCalendar.business_day?(Date.current)
 
-    TenderRadar.new(trigger: trigger, user: user_id && User.find_by(id: user_id)).run
+    run = run_id && TenderRun.find_by(id: run_id)
+    return if run_id && !run
+
+    TenderRadar.new(trigger: trigger, user: user_id && User.find_by(id: user_id), run: run).run
   end
 end

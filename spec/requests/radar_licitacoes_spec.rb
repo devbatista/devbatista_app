@@ -73,7 +73,8 @@ RSpec.describe "Radar de licitações" do
       create(:tender_run, status: "running", finished_at: nil, started_at: 5.minutes.ago, total_pages: 18, pages_read: 3)
       get tenders_path
       expect(response.body).to include("Busca em andamento", "3 de 18 páginas")
-      expect(response.body).to match(/<button[^>]*disabled[^>]*>.*Buscar agora/m)
+      expect(response.body).to match(/<button[^>]*disabled[^>]*>.*Buscando…/m)
+      expect(response.body).not_to include(%(action="#{tender_runs_path}"))
     end
   end
 
@@ -114,16 +115,37 @@ RSpec.describe "Radar de licitações" do
   describe "Buscar agora" do
     before { sign_in admin }
 
-    it "enfileira uma rodada manual" do
-      expect { post tender_runs_path }.to have_enqueued_job(TenderRadarJob).with("manual", admin.id)
+    it "reserva a rodada no clique e enfileira o job com ela; a tela já volta com a busca em andamento" do
+      expect { post tender_runs_path }.to change(TenderRun, :count).by(1)
+
+      run = TenderRun.sole
+      expect(run).to have_attributes(status: "running", trigger: "manual", user: admin)
+      expect(TenderRadarJob).to have_been_enqueued.with("manual", admin.id, run.id)
       expect(response).to redirect_to(tenders_path)
-      expect(flash[:notice]).to include("Busca iniciada")
+
+      follow_redirect!
+      expect(response.body).to include("Busca iniciada", "Busca em andamento", "lendo a 1ª página", "Buscando…")
+      expect(response.body).not_to include(%(action="#{tender_runs_path}"))
     end
 
-    it "não enfileira outra com uma em andamento" do
-      create(:tender_run, status: "running", finished_at: nil)
-      expect { post tender_runs_path }.not_to have_enqueued_job(TenderRadarJob)
+    it "clique duplo não cria duas rodadas nem enfileira dois jobs" do
+      2.times { post tender_runs_path }
+      expect(TenderRun.count).to eq(1)
+      expect(TenderRadarJob).to have_been_enqueued.exactly(:once)
       expect(flash[:alert]).to include("Já há uma busca em andamento")
+    end
+
+    it "se não conseguir enfileirar, a rodada não fica presa em andamento" do
+      allow(TenderRadarJob).to receive(:perform_later).and_raise(RedisClient::CannotConnectError)
+      post tender_runs_path
+      expect(TenderRun.sole).to have_attributes(status: "failed", error_message: /enfileirar/)
+      expect(flash[:alert]).to include("Não foi possível iniciar a busca")
+    end
+
+    it "o botão mostra Buscando… enquanto envia e a página assina as atualizações ao vivo" do
+      get tenders_path
+      expect(response.body).to include(%(data-turbo-submits-with="Buscando…"), %(<turbo-cable-stream-source channel="TenderRadarStreamsChannel"),
+                                       %(name="turbo-refresh-method" content="morph"))
     end
   end
 

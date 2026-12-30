@@ -12,11 +12,23 @@ class TenderRun < ApplicationRecord
 
   belongs_to :user, optional: true
 
+  # A tela do radar (TenderRadarStreamsChannel) se recarrega a cada página lida e no fim da rodada.
+  after_commit :broadcast_refresh
+
   scope :recent, -> { order(started_at: :desc) }
   scope :finished, -> { where.not(status: "running") }
 
   def self.current
     status_running.recent.first
+  end
+
+  # Cria a rodada em andamento, ou devolve nil se já há outra. O "Buscar agora" reserva no clique,
+  # para a tela já voltar com a busca em andamento e o clique duplo não enfileirar duas.
+  def self.reserve!(trigger:, user: nil, now: Time.current)
+    expire_stale!(now)
+    create!(status: "running", trigger: trigger, user: user, started_at: now, deadline_until: now.to_date + Setting[:tender_deadline_days].to_i)
+  rescue ActiveRecord::RecordNotUnique
+    nil
   end
 
   def self.expire_stale!(now = Time.current)
@@ -31,5 +43,11 @@ class TenderRun < ApplicationRecord
 
   def duration_seconds
     finished_at && (finished_at - started_at).round
+  end
+
+  private
+
+  def broadcast_refresh
+    Turbo::StreamsChannel.broadcast_refresh_later_to(:tender_radar)
   end
 end

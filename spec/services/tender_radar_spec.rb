@@ -125,6 +125,26 @@ RSpec.describe TenderRadar do
     end
   end
 
+  it "usa a rodada reservada no clique" do
+    reserved = TenderRun.reserve!(trigger: "manual", now: now)
+    run = radar(FakePncpClient.new([ pncp_item ]), run: reserved).run
+    expect(run).to eq(reserved)
+    expect(reserved.reload).to have_attributes(status: "complete", pages_read: 1)
+    expect(TenderRun.count).to eq(1)
+  end
+
+  it "rodada reservada que já não está em andamento não roda" do
+    reserved = create(:tender_run, status: "failed")
+    client = FakePncpClient.new([ pncp_item ])
+    expect(radar(client, run: reserved).run).to be_nil
+    expect(client.requested).to be_empty
+  end
+
+  it "a tela recebe um refresh a cada página e no fim" do
+    expect { radar(FakePncpClient.new([ pncp_item ], [ pncp_item ])).run }
+      .to have_enqueued_job(Turbo::Streams::BroadcastStreamJob).at_least(4).times
+  end
+
   it "registra quem pediu o Buscar agora" do
     user = create(:user)
     run = radar(FakePncpClient.new([]), trigger: "manual", user: user).run

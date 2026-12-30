@@ -1,3 +1,6 @@
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
+<%= turbo_stream_from :tender_radar, channel: TenderRadarStreamsChannel %>
+
 <div class="page-head">
   <div class="titles">
     <span class="section-label">Radar de licitações</span>
@@ -6,7 +9,11 @@
   </div>
   <div class="actions">
     <% if policy(TenderRun).create? %>
-      <%= button_to tender_runs_path, class: "btn pri", form_class: "inline-form", disabled: @current_run.present?, title: (@current_run ? "Já há uma busca em andamento" : nil) do %><%= icon(:sync, size: 16, stroke: 1.8) %>Buscar agora<% end %>
+      <% if @current_run %>
+        <button class="btn pri" type="button" disabled aria-disabled="true"><%= icon(:sync, size: 16, stroke: 1.8, class: "spin") %>Buscando…</button>
+      <% else %>
+        <%= button_to tender_runs_path, class: "btn pri", form_class: "inline-form", data: { turbo_submits_with: "Buscando…" } do %><%= icon(:sync, size: 16, stroke: 1.8) %>Buscar agora<% end %>
+      <% end %>
     <% end %>
   </div>
 </div>

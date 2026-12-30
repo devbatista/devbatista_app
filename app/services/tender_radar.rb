@@ -2,11 +2,11 @@
 # proposta aberta até hoje + N dias (Configurações), página por página, faz a triagem e grava o que
 # tem palavra-chave. Do resto, só a contagem na rodada.
 #
-#   TenderRadar.new.run                                  # => TenderRun, ou nil se já há uma em andamento
-#   TenderRadar.new(trigger: "manual", user: user).run   # "Buscar agora"
+#   TenderRadar.new.run                       # => TenderRun, ou nil se já há uma em andamento
+#   TenderRadar.new(run: reserved_run).run    # "Buscar agora": a rodada já nasceu no clique (TenderRun.reserve!)
 #
 # - Uma rodada por vez: a segunda não nasce (índice único parcial em tender_runs). Rodada parada há
-#   mais de 2 horas vira Falhou antes.
+#   mais de 2 horas vira Falhou antes. Rodada reservada que não está mais em andamento não roda.
 # - Página que falha de vez (Pncp::Client já repetiu) fica em failed_pages e a rodada segue; termina
 #   Incompleta. Sem a 1ª página não há total de páginas: Falhou.
 # - Rodar de novo não duplica (única pelo número de controle) nem mexe no status decidido.
@@ -15,8 +15,9 @@
 class TenderRadar
   PAGE_PAUSE = 2
 
-  def initialize(client: Pncp::Client.new, now: Time.current, trigger: "schedule", user: nil, sleeper: ->(seconds) { sleep(seconds) })
+  def initialize(client: Pncp::Client.new, now: Time.current, trigger: "schedule", user: nil, run: nil, sleeper: ->(seconds) { sleep(seconds) })
     @client = client
+    @reserved = run
     @now = now
     @trigger = trigger
     @user = user
@@ -47,11 +48,9 @@ class TenderRadar
   private
 
   def start
-    TenderRun.expire_stale!(@now)
-    TenderRun.create!(status: "running", trigger: @trigger, user: @user, started_at: @now,
-                      deadline_until: @now.to_date + Setting[:tender_deadline_days].to_i)
-  rescue ActiveRecord::RecordNotUnique
-    nil
+    return TenderRun.reserve!(trigger: @trigger, user: @user, now: @now) unless @reserved
+
+    @reserved.reload.status_running? ? @reserved : nil
   end
 
   def fetch(number)

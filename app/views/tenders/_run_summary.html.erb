@@ -1,5 +1,5 @@
 <% if current_run %>
-  <div class="callout" role="status"><span><b class="strong">Busca em andamento</b> desde <%= l(current_run.started_at, format: "%H:%M") %> · <%= current_run.total_pages ? "#{current_run.pages_read} de #{current_run.total_pages} páginas" : "lendo a 1ª página" %> · <%= current_run.fetched_count %> dispensas lidas. Recarregue a página para acompanhar.</span></div>
+  <div class="callout" role="status"><span><b class="strong">Busca em andamento</b> desde <%= l(current_run.started_at, format: "%H:%M") %> · <%= current_run.total_pages ? "#{current_run.pages_read} de #{current_run.total_pages} páginas" : "lendo a 1ª página" %> · <%= current_run.fetched_count %> dispensas lidas<%= " · #{pluralize(current_run.failed_pages.size, 'página sem resposta', plural: 'páginas sem resposta')}" if current_run.failed_pages.any? %>. A tela se atualiza sozinha. O PNCP falha com frequência e cada página é repetida até 5 vezes, então uma página pode levar até 2 minutos.</span></div>
 <% end %>
 
 <% if last_run %>
