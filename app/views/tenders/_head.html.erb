@@ -1,0 +1,19 @@
+<div class="page-head">
+  <div class="titles">
+    <span class="section-label">Radar de licitações</span>
+    <h1><%= title %></h1>
+    <p class="lead">Dispensas eletrônicas com proposta aberta no PNCP, no Brasil todo, buscadas nos dias úteis às 06:40. Você decide aqui o que vira oportunidade no Comercial; o radar nunca cria sozinho.</p>
+  </div>
+  <div class="actions">
+    <% if policy(TenderRun).create? %>
+      <%= button_to tender_runs_path, class: "btn pri", form_class: "inline-form", disabled: @current_run.present?, title: (@current_run ? "Já há uma busca em andamento" : nil) do %><%= icon(:sync, size: 16, stroke: 1.8) %>Buscar agora<% end %>
+    <% end %>
+  </div>
+</div>
+
+<%= render "run_summary", current_run: @current_run, last_run: @last_run %>
+
+<nav class="seg" aria-label="Listas do radar" style="margin-bottom:16px">
+  <%= link_to "Para validar", tenders_path, class: ("on" if action_name == "index"), "aria-current": (action_name == "index" ? "page" : nil) %>
+  <%= link_to "Descartadas pelo filtro", discarded_tenders_path, class: ("on" if action_name == "discarded"), "aria-current": (action_name == "discarded" ? "page" : nil) %>
+</nav>

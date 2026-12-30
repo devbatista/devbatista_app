@@ -12,7 +12,7 @@
 
 <div data-tabs-scope>
   <div class="tabs" role="tablist" data-tabs>
-    <% [ [ "geral", "Geral" ], [ "alertas", "Alertas" ], [ "motivos", "Motivos de perda" ], [ "financeiro", "Financeiro" ] ].each do |key, label| %>
+    <% [ [ "geral", "Geral" ], [ "alertas", "Alertas" ], [ "motivos", "Motivos de perda" ], [ "financeiro", "Financeiro" ], [ "radar", "Radar de licitações" ] ].each do |key, label| %>
       <button class="tab<%= ' on' if @tab == key %>" type="button" role="tab" aria-selected="<%= @tab == key %>" data-tab="<%= key %>"><%= label %></button>
     <% end %>
     <%= link_to "Catálogo de serviços →", admin_services_path, class: "tab", style: "display:inline-flex;align-items:center" %>
@@ -114,6 +114,20 @@
         <span class="caption">Renomear uma categoria não altera as despesas já lançadas.</span>
       </div>
       <% if editable %><div class="drawer-foot"><button class="btn pri" type="submit">Salvar</button></div><% end %>
+    <% end %>
+  </section>
+  <section data-panel="radar" <%= "hidden" unless @tab == "radar" %> style="margin-top:20px">
+    <%= form_with url: admin_settings_path, method: :patch, class: "card", data: { turbo: false } do %>
+      <%= hidden_field_tag :aba, "radar" %>
+      <div class="card-head"><div><h2>Radar de licitações</h2><span class="caption">Filtro sem custo das dispensas do PNCP. Vale a partir da próxima rodada; a rodada relê todas as dispensas abertas, então o que mudar aqui alcança também as que já passaram.</span></div></div>
+      <div class="card-body form">
+        <div class="form-grid">
+          <div class="field"><label for="s-tdd">Dias à frente</label><%= number_field_tag "settings[tender_deadline_days]", Setting[:tender_deadline_days], class: "input", min: 1, max: 180, id: "s-tdd", disabled: !editable %><span class="hint">Busca as dispensas com encerramento das propostas até hoje + esse número de dias</span></div>
+        </div>
+        <div class="field full"><label for="s-tk">Palavras-chave</label><%= text_area_tag "settings[tender_keywords]", Setting[:tender_keywords].join("\n"), class: "textarea", id: "s-tk", rows: 10, disabled: !editable %><span class="hint">Uma por linha. Sem diferenciar acento e maiúscula, por palavra inteira, no objeto e na informação complementar. Cada palavra aceita o plural simples (sistema → sistemas, integração → integrações)</span></div>
+        <div class="field full"><label for="s-te">Termos que excluem</label><%= text_area_tag "settings[tender_exclusion_terms]", Setting[:tender_exclusion_terms].join("\n"), class: "textarea", id: "s-te", rows: 10, disabled: !editable %><span class="hint">Um por linha. O trecho não conta como palavra-chave: "sistema de ar-condicionado" tira o "sistema" desse trecho, mas "software e sistema de ar-condicionado" continua passando pelo "software". Se a palavra-chave só aparecia nesses trechos, a dispensa vai para Descartadas pelo filtro</span></div>
+      </div>
+      <% if editable %><div class="drawer-foot"><button class="btn pri" type="submit">Salvar radar</button></div><% end %>
     <% end %>
   </section>
 </div>

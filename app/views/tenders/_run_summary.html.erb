@@ -1,0 +1,26 @@
+<% if current_run %>
+  <div class="callout" role="status"><span><b class="strong">Busca em andamento</b> desde <%= l(current_run.started_at, format: "%H:%M") %> · <%= current_run.total_pages ? "#{current_run.pages_read} de #{current_run.total_pages} páginas" : "lendo a 1ª página" %> · <%= current_run.fetched_count %> dispensas lidas. Recarregue a página para acompanhar.</span></div>
+<% end %>
+
+<% if last_run %>
+  <% if last_run.status_failed? %>
+    <div class="callout crit" role="alert"><span><b class="strong">A última rodada falhou</b> (<%= datetime_br(last_run.started_at) %>). <%= last_run.error_message %> A lista abaixo é da rodada anterior.</span></div>
+  <% elsif last_run.status_incomplete? %>
+    <div class="callout warn" role="alert"><span><b class="strong">A última rodada ficou incompleta</b> (<%= datetime_br(last_run.started_at) %>): <%= pluralize(last_run.failed_pages.size, "página não respondeu", plural: "páginas não responderam") %> (<%= last_run.failed_pages.to_sentence %>), mesmo depois de repetir. Dispensas dessas páginas podem estar faltando até a próxima rodada.</span></div>
+  <% end %>
+  <section class="card" aria-label="Última rodada">
+    <div class="card-head">
+      <div><h2>Última rodada</h2><span class="caption"><%= last_run.trigger_label %><%= " por #{last_run.user.first_name}" if last_run.user %> · <%= datetime_br(last_run.started_at) %><%= " · #{last_run.duration_seconds.to_i / 60} min #{last_run.duration_seconds.to_i % 60} s" if last_run.finished_at %> · propostas até <%= date_br(last_run.deadline_until) %></span></div>
+      <%= tender_run_badge(last_run) %>
+    </div>
+    <dl class="dl">
+      <div><dt>Páginas lidas</dt><dd class="mono"><%= last_run.pages_read %><%= " de #{last_run.total_pages}" if last_run.total_pages %></dd></div>
+      <div><dt>Dispensas lidas</dt><dd class="mono"><%= last_run.fetched_count %></dd></div>
+      <div><dt>Com palavra-chave</dt><dd class="mono"><%= last_run.keyword_count %></dd></div>
+      <div><dt>Passaram no filtro</dt><dd class="mono"><%= last_run.passed_count %></dd></div>
+      <div><dt>Novas para validar</dt><dd class="mono"><%= last_run.new_count %></dd></div>
+    </dl>
+  </section>
+<% elsif !current_run %>
+  <div class="callout"><span>Nenhuma rodada ainda. A primeira roda no próximo dia útil às 06:40, ou agora, em "Buscar agora".</span></div>
+<% end %>

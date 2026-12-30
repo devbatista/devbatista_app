@@ -1111,6 +1111,78 @@ CREATE TABLE public.tasks (
 
 
 --
+-- Name: tender_runs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tender_runs (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    status character varying DEFAULT 'running'::character varying NOT NULL,
+    trigger character varying DEFAULT 'schedule'::character varying NOT NULL,
+    user_id uuid,
+    started_at timestamp(6) without time zone NOT NULL,
+    finished_at timestamp(6) without time zone,
+    deadline_until date NOT NULL,
+    total_pages integer,
+    pages_read integer DEFAULT 0 NOT NULL,
+    failed_pages integer[] DEFAULT '{}'::integer[] NOT NULL,
+    fetched_count integer DEFAULT 0 NOT NULL,
+    keyword_count integer DEFAULT 0 NOT NULL,
+    passed_count integer DEFAULT 0 NOT NULL,
+    new_count integer DEFAULT 0 NOT NULL,
+    ai_count integer DEFAULT 0 NOT NULL,
+    high_score_count integer DEFAULT 0 NOT NULL,
+    ai_cost_usd numeric(10,4) DEFAULT 0.0 NOT NULL,
+    error_message text,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT tender_runs_status CHECK (((status)::text = ANY ((ARRAY['running'::character varying, 'complete'::character varying, 'incomplete'::character varying, 'failed'::character varying])::text[])))
+);
+
+
+--
+-- Name: tenders; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tenders (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    pncp_control_number character varying NOT NULL,
+    subject text NOT NULL,
+    additional_info text,
+    agency_name character varying,
+    agency_cnpj character varying,
+    unit_name character varying,
+    city character varying,
+    state character varying(2),
+    estimated_value_cents bigint,
+    awarded_value_cents bigint,
+    proposals_open_at timestamp(6) without time zone,
+    proposals_close_at timestamp(6) without time zone,
+    published_at timestamp(6) without time zone,
+    situation_id integer,
+    situation_name character varying,
+    instrument_type character varying,
+    legal_basis character varying,
+    year integer,
+    sequence_number integer,
+    source_url character varying,
+    raw jsonb DEFAULT '{}'::jsonb NOT NULL,
+    content_digest character varying NOT NULL,
+    screening character varying NOT NULL,
+    discard_reason character varying,
+    discard_detail character varying,
+    matched_keywords character varying[] DEFAULT '{}'::character varying[] NOT NULL,
+    status character varying DEFAULT 'new'::character varying NOT NULL,
+    first_run_id uuid,
+    last_run_id uuid,
+    last_seen_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT tenders_discard_reason CHECK ((((screening)::text = 'passed'::text) = (discard_reason IS NULL))),
+    CONSTRAINT tenders_screening CHECK (((screening)::text = ANY ((ARRAY['passed'::character varying, 'discarded'::character varying])::text[])))
+);
+
+
+--
 -- Name: ticket_messages; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1751,6 +1823,22 @@ ALTER TABLE ONLY public.suppliers
 
 ALTER TABLE ONLY public.tasks
     ADD CONSTRAINT tasks_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: tender_runs tender_runs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tender_runs
+    ADD CONSTRAINT tender_runs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: tenders tenders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tenders
+    ADD CONSTRAINT tenders_pkey PRIMARY KEY (id);
 
 
 --
@@ -2966,6 +3054,62 @@ CREATE INDEX index_tasks_on_user_id ON public.tasks USING btree (user_id);
 
 
 --
+-- Name: index_tender_runs_on_started_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_tender_runs_on_started_at ON public.tender_runs USING btree (started_at);
+
+
+--
+-- Name: index_tender_runs_on_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_tender_runs_on_user_id ON public.tender_runs USING btree (user_id);
+
+
+--
+-- Name: index_tender_runs_one_running; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_tender_runs_one_running ON public.tender_runs USING btree (status) WHERE ((status)::text = 'running'::text);
+
+
+--
+-- Name: index_tenders_on_first_run_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_tenders_on_first_run_id ON public.tenders USING btree (first_run_id);
+
+
+--
+-- Name: index_tenders_on_last_run_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_tenders_on_last_run_id ON public.tenders USING btree (last_run_id);
+
+
+--
+-- Name: index_tenders_on_pncp_control_number; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_tenders_on_pncp_control_number ON public.tenders USING btree (pncp_control_number);
+
+
+--
+-- Name: index_tenders_on_screening_and_proposals_close_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_tenders_on_screening_and_proposals_close_at ON public.tenders USING btree (screening, proposals_close_at);
+
+
+--
+-- Name: index_tenders_on_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_tenders_on_status ON public.tenders USING btree (status);
+
+
+--
 -- Name: index_ticket_messages_on_contact_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3294,6 +3438,14 @@ ALTER TABLE ONLY public.subscriptions
 
 
 --
+-- Name: tender_runs fk_rails_0fe98d8c3f; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tender_runs
+    ADD CONSTRAINT fk_rails_0fe98d8c3f FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
 -- Name: recurrence_runs fk_rails_1843863e6d; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3619,6 +3771,14 @@ ALTER TABLE ONLY public.interactions
 
 ALTER TABLE ONLY public.whatsapp_conversations
     ADD CONSTRAINT fk_rails_6a55ee705b FOREIGN KEY (contact_id) REFERENCES public.contacts(id);
+
+
+--
+-- Name: tenders fk_rails_6ac853e028; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tenders
+    ADD CONSTRAINT fk_rails_6ac853e028 FOREIGN KEY (first_run_id) REFERENCES public.tender_runs(id);
 
 
 --
@@ -4022,6 +4182,14 @@ ALTER TABLE ONLY public.oauth_access_tokens
 
 
 --
+-- Name: tenders fk_rails_f0686d2cb8; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tenders
+    ADD CONSTRAINT fk_rails_f0686d2cb8 FOREIGN KEY (last_run_id) REFERENCES public.tender_runs(id);
+
+
+--
 -- Name: proposal_items fk_rails_f0ef1ccf9b; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4092,6 +4260,7 @@ ALTER TABLE ONLY public.leads
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261230120000'),
 ('20261208150000'),
 ('20261208120000'),
 ('20261119120000'),

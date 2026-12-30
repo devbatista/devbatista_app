@@ -3,6 +3,7 @@ module NavigationHelper
   ICONS = {
     dash: "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z",
     com: "M3 5h18l-7 8v5l-4 2v-7z",
+    lic: "M12 12l6-6M19.8 9A8 8 0 1115 4.6M16 11.2A4 4 0 1112.8 8M12 12h.01",
     wa: "M4 20l1.4-4.2A8 8 0 1112 20a8 8 0 01-3.8-1z",
     mkt: "M3 10v4h3l6 4V6L6 10zM16 9a3 3 0 010 6M19 6a7 7 0 010 12",
     ia: "M5 8h14v11H5zM12 4v4M9 13h.01M15 13h.01M9 16h6M2 12v3M22 12v3",
@@ -64,6 +65,7 @@ module NavigationHelper
       [ "Leads", :leads_path, "comercial" ], [ "Oportunidades", :opportunities_path, "comercial" ],
       [ "Propostas", :proposals_path, "comercial" ], [ "Pipeline", :pipeline_path, "comercial" ]
     ] },
+    { key: :lic, label: "Radar de licitações", area: "licitacoes", route: :tenders_path },
     { key: :mkt, label: "Marketing", items: [
       [ "Visitas do site", :site_visits_path, "marketing" ]
     ] },

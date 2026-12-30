@@ -1,0 +1,68 @@
+<% nav_location :lic %>
+<% back = @tender.screening_discarded? && @tender.status_new? ? [ "Descartadas pelo filtro", discarded_tenders_path ] : [ "Para validar", tenders_path ] %>
+<% breadcrumb ["Radar de licitações", tenders_path], back, [@tender.pncp_control_number] %>
+
+<div class="page-head">
+  <div class="titles">
+    <span class="section-label">Dispensa · <%= @tender.pncp_control_number %></span>
+    <div class="row wrap" style="gap:10px"><h1><%= @tender.agency_name || "Órgão não informado" %></h1><%= tender_status_badge(@tender) %></div>
+    <p class="lead"><%= [ @tender.unit_name, @tender.location ].compact.join(" · ") %></p>
+  </div>
+  <div class="actions">
+    <% if @tender.pncp_url %><%= link_to "Abrir no PNCP", @tender.pncp_url, class: "btn pri", target: "_blank", rel: "noopener" %><% end %>
+  </div>
+</div>
+
+<div class="callout warn"><span>Exigência de atestado técnico e de documentos só se confirma no edital. O radar lê apenas a publicação no PNCP.</span></div>
+
+<% if @tender.screening_discarded? %>
+  <div class="callout"><span><b class="strong">Descartada pelo filtro:</b> <%= @tender.discard_reason_label %><%= " (#{@tender.discard_detail})" if @tender.discard_detail.present? %>.</span></div>
+<% end %>
+
+<div class="cols-2-1">
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><h2>Objeto</h2></div>
+      <div class="card-body"><%= simple_format(@tender.subject, { style: "margin:0" }) %></div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Informação complementar</h2></div>
+      <div class="card-body"><% if @tender.additional_info.present? %><%= simple_format(@tender.additional_info, { style: "margin:0" }) %><% else %><span class="caption">Não informada.</span><% end %></div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Triagem</h2></div>
+      <dl class="dl" style="grid-template-columns:1fr">
+        <div><dt>Palavras-chave encontradas</dt><dd><%= @tender.matched_keywords.any? ? @tender.matched_keywords.join(", ") : "—" %></dd></div>
+        <div><dt>Resultado</dt><dd><%= @tender.screening_label %></dd></div>
+        <div><dt>Vista pela última vez</dt><dd class="mono"><%= datetime_br(@tender.last_seen_at) %></dd></div>
+      </dl>
+    </section>
+    <details class="card">
+      <summary class="card-head" style="cursor:pointer"><h2>Dados originais do PNCP</h2></summary>
+      <pre class="mono" style="margin:0;padding:0 20px 20px;white-space:pre-wrap;font-size:12px"><%= JSON.pretty_generate(@tender.raw) %></pre>
+    </details>
+  </div>
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><h2>Prazo e valores</h2></div>
+      <dl class="dl" style="grid-template-columns:1fr">
+        <div><dt>Encerramento das propostas</dt><dd><%= tender_deadline(@tender) %></dd></div>
+        <div><dt>Abertura das propostas</dt><dd class="mono"><%= datetime_br(@tender.proposals_open_at) %></dd></div>
+        <div><dt>Publicação no PNCP</dt><dd class="mono"><%= datetime_br(@tender.published_at) %></dd></div>
+        <div><dt>Valor estimado</dt><dd class="mono"><%= tender_value(@tender.estimated_value_cents) %></dd></div>
+        <div><dt>Valor homologado</dt><dd class="mono"><%= tender_value(@tender.awarded_value_cents) %></dd></div>
+      </dl>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Dados da dispensa</h2></div>
+      <dl class="dl" style="grid-template-columns:1fr">
+        <div><dt>Órgão</dt><dd><%= @tender.agency_name || "—" %><% if @tender.agency_cnpj %><span class="cell-sub mono"><%= CnpjValidator.format(@tender.agency_cnpj) %></span><% end %></dd></div>
+        <div><dt>Situação no PNCP</dt><dd><%= @tender.situation_name || "—" %></dd></div>
+        <div><dt>Instrumento</dt><dd><%= @tender.instrument_type || "—" %></dd></div>
+        <div><dt>Amparo legal</dt><dd><%= @tender.legal_basis || "—" %></dd></div>
+        <div><dt>Ano e sequencial</dt><dd class="mono"><%= [ @tender.year, @tender.sequence_number ].compact.join(" · ").presence || "—" %></dd></div>
+        <div><dt>Sistema de origem</dt><dd><%= @tender.source_url.present? ? link_to(@tender.source_url.truncate(48), (@tender.source_url.match?(%r{\Ahttps?://}i) ? @tender.source_url : "https://#{@tender.source_url}"), target: "_blank", rel: "noopener nofollow") : "—" %></dd></div>
+      </dl>
+    </section>
+  </div>
+</div>

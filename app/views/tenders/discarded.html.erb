@@ -1,0 +1,35 @@
+<% nav_location :lic %>
+<% breadcrumb ["Radar de licitações", tenders_path], ["Descartadas pelo filtro"] %>
+
+<%= render "head", title: "Descartadas pelo filtro" %>
+
+<p class="caption" style="margin:0 0 12px">Dispensas com alguma palavra-chave que o filtro descartou, com o motivo, para você conferir se ele está errando. As que não têm nenhuma palavra-chave não são guardadas: entram só na contagem da rodada. Palavras-chave e termos que excluem ficam em <%= link_to "Configurações", admin_settings_path(aba: "radar") %>.</p>
+
+<%= form_with url: discarded_tenders_path, method: :get, class: "toolbar" do %>
+  <%= status_filter :motivo, [ [ "todos", "Todos", @counts.values.sum ] ] + Tender::DISCARD_REASONS.filter_map { |k, v| [ k, v, @counts[k] ] if @counts[k] }, label: "Filtrar por motivo" %>
+<% end %>
+
+<section class="card" aria-label="Descartadas pelo filtro">
+  <% if @tenders.any? %>
+    <div class="table-wrap">
+      <table class="table cards">
+        <thead><tr><th>Objeto</th><th>Órgão</th><th>Município/UF</th><th>Valor estimado</th><th>Prazo</th><th>Motivo</th></tr></thead>
+        <tbody>
+          <% @tenders.each do |tender| %>
+            <tr data-href="<%= tender_path(tender) %>">
+              <td data-label="Objeto"><%= link_to tender.subject.truncate(140), tender, class: "strong" %><% if tender.matched_keywords.any? %><span class="cell-sub"><%= tender.matched_keywords.join(", ") %></span><% end %></td>
+              <td data-label="Órgão"><%= tender.agency_name || "—" %></td>
+              <td data-label="Município/UF" class="nowrap"><%= tender.location || "—" %></td>
+              <td data-label="Valor estimado" class="mono nowrap"><%= tender_value(tender.estimated_value_cents) %></td>
+              <td data-label="Prazo"><%= tender_deadline(tender) %></td>
+              <td data-label="Motivo"><%= status_badge(tender.discard_reason_label, "mute") %><% if tender.discard_detail.present? %><span class="cell-sub"><%= tender.discard_detail %></span><% end %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <%= render "shared/pagination", pager: @pager %>
+  <% else %>
+    <%= render "shared/empty", title: "Nada descartado", text: "Nenhuma dispensa com palavra-chave foi descartada pelo filtro." %>
+  <% end %>
+</section>
