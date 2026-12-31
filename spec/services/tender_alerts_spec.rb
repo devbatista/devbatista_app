@@ -98,6 +98,7 @@ RSpec.describe TenderAlerts do
     it "com o template aprovado, envia pelo número conectado, com as variáveis nomeadas" do
       create(:whatsapp_template, account: account, name: "radar_licitacoes_resumo",
                                  components: [ { "type" => "BODY", "text" => "Radar de licitações: a busca de {{data}} encontrou {{quantidade}} dispensa(s) nova(s) com nota {{nota_minima}} ou mais. A de maior nota é {{maior}}, com {{pontos}} pontos. Veja a lista no Admin." } ])
+      # (o editor do Admin cria com variáveis posicionais; nomeadas também funcionam, para template criado na Meta)
       high(70)
       high(92, subject: "Sistema web\nde protocolo", agency_name: "MUNICIPIO DE EXEMPLO")
 
@@ -112,12 +113,22 @@ RSpec.describe TenderAlerts do
 
     it "rodada incompleta manda o template de falha, com variáveis posicionais" do
       create(:whatsapp_template, account: account, name: "radar_licitacoes_falha",
-                                 components: [ { "type" => "BODY", "text" => "Radar de licitações: a busca de {{1}} terminou {{2}}. {{3}} Confira o detalhe no Admin." } ])
+                                 components: [ { "type" => "BODY", "text" => "Radar de licitações: a busca de {{1}} terminou {{2}}. Motivo: {{3}} Confira o detalhe no Admin." } ])
       incomplete = create(:tender_run, status: "incomplete", total_pages: 18, failed_pages: [ 3, 9 ], started_at: now - 1.hour, finished_at: now)
 
       alert(incomplete)
 
       expect(WhatsappMessage.sole.template_params["body"]).to eq([ "04/01/2027", "incompleta", "2 de 18 páginas do PNCP não responderam, mesmo depois de repetir." ])
+    end
+
+    it "rodada com falha manda o motivo terminado em ponto" do
+      create(:whatsapp_template, account: account, name: "radar_licitacoes_falha",
+                                 components: [ { "type" => "BODY", "text" => "Radar de licitações: a busca de {{1}} terminou {{2}}. Motivo: {{3}} Confira o detalhe no Admin." } ])
+      failed = create(:tender_run, status: "failed", error_message: "O PNCP não respondeu a 1ª página: HTTP 500", started_at: now - 1.hour, finished_at: now)
+
+      alert(failed)
+
+      expect(WhatsappMessage.sole.template_params["body"]).to eq([ "04/01/2027", "com falha", "O PNCP não respondeu a 1ª página: HTTP 500." ])
     end
 
     it "sem número conectado, registra o motivo" do

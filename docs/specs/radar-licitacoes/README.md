@@ -146,19 +146,19 @@ Também mostra quantas rodadas houve no período e quantas ficaram incompletas o
 | WhatsApp | Pelo número conectado da DevBatista (`Whatsapp::Outbound`), sempre por template, porque o aviso quase nunca cai na janela de 24 horas. A mensagem aparece na conversa do Admin como as outras. Sem template aprovado, sem número conectado ou sem destinatário, o e-mail segue sozinho e a rodada registra o motivo |
 | Na tela | A linha "Aviso" da última rodada diz o que foi enviado e por quê não, por canal |
 
-**Templates do WhatsApp** (categoria Utilidade, português do Brasil), a cadastrar em WhatsApp → Templates. O Admin aceita variáveis nomeadas, como abaixo, ou posicionais ({{1}}, {{2}}…), na mesma ordem.
+**Templates do WhatsApp** (categoria Utilidade, português do Brasil), a cadastrar em WhatsApp → Templates. O editor do Admin cria com variáveis posicionais, na ordem abaixo; um template criado direto na Meta com variáveis nomeadas (`{{data}}`, `{{quantidade}}`…, na mesma ordem) também funciona.
 
 `radar_licitacoes_resumo`, quando há dispensa nova com nota alta:
 
-> Radar de licitações: a busca de {{data}} encontrou {{quantidade}} dispensa(s) nova(s) com nota {{nota_minima}} ou mais. A de maior nota é {{maior}}, com {{pontos}} pontos. Veja a lista completa no Admin.
+> Radar de licitações: a busca de {{1}} encontrou {{2}} dispensa(s) nova(s) com nota {{3}} ou mais. A de maior nota é {{4}}, com {{5}} pontos. Veja a lista completa no Admin.
 
-Exemplos para a Meta: `data` 04/01/2027 · `quantidade` 3 · `nota_minima` 60 · `maior` Desenvolvimento de sistema web de protocolo (MUNICIPIO DE EXEMPLO, Exemplo/MG) · `pontos` 85. Botão de URL estático "Abrir o radar" → `https://admin.devbatista.com/tenders`.
+Variáveis: 1 data da busca (04/01/2027) · 2 quantidade (3) · 3 nota mínima (60) · 4 objeto e órgão da de maior nota (Desenvolvimento de sistema web de protocolo (MUNICIPIO DE EXEMPLO, Exemplo/MG)) · 5 pontos (85). Botão "Acessar site", texto "Abrir o radar", link fixo `https://admin.devbatista.com/tenders`.
 
 `radar_licitacoes_falha`, quando a rodada falhou ou ficou incompleta:
 
-> Radar de licitações: a busca de {{data}} terminou {{situacao}}. {{detalhe}} Confira o detalhe no Admin.
+> Radar de licitações: a busca de {{1}} terminou {{2}}. Motivo: {{3}} Confira o detalhe no Admin.
 
-Exemplos: `data` 04/01/2027 · `situacao` incompleta · `detalhe` 2 de 18 páginas do PNCP não responderam, mesmo depois de repetir. Mesmo botão "Abrir o radar".
+Variáveis: 1 data da busca (04/01/2027) · 2 situação (incompleta, ou com falha) · 3 motivo, sempre terminado em ponto (2 de 18 páginas do PNCP não responderam, mesmo depois de repetir.). Mesmo botão "Abrir o radar".
 
 Se houver dispensa nova e a rodada também ficar incompleta, vão os dois templates; o e-mail é um só.
 

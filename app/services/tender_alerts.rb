@@ -117,7 +117,7 @@ class TenderAlerts
   end
 
   def failure_values
-    detail = if @run.status_failed? then @run.error_message.to_s.truncate(120)
+    detail = if @run.status_failed? then @run.error_message.to_s.truncate(120).sub(/[.!?…]*\z/, ".")
     else "#{@run.failed_pages.size} de #{@run.total_pages} páginas do PNCP não responderam, mesmo depois de repetir."
     end
     { "data" => date, "situacao" => @run.status_failed? ? "com falha" : "incompleta", "detalhe" => variable(detail) }
