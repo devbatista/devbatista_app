@@ -11,6 +11,8 @@
 #   Incompleta. Sem a 1ª página não há total de páginas: Falhou.
 # - Depois de ler as páginas, a IA dá nota ao que passou no filtro e ainda não tem nota do texto
 #   atual (TenderScoring), até o limite diário.
+# - No fim, o aviso por e-mail e WhatsApp (TenderAlerts), se houver dispensa nova com nota alta ou a
+#   rodada não tiver terminado completa.
 # - Rodar de novo não duplica (única pelo número de controle) nem mexe no status decidido.
 #   Prazo, valor e situação são atualizados e as regras reaplicadas; mudou o objeto ou a informação
 #   complementar, a triagem é refeita.
@@ -114,8 +116,10 @@ class TenderRadar
     @run.update!(high_score_count: Tender.screening_passed.where(last_run: @run).where(score: Setting[:tender_min_score].to_i..).count)
   end
 
+  # Termina a rodada e avisa (TenderAlerts: uma vez por rodada; nunca derruba a rodada).
   def finish(status, error = nil)
     @run.update!(status: status, finished_at: Time.current, error_message: error)
+    TenderAlerts.new(@run, now: @now).deliver
     @run
   end
 end

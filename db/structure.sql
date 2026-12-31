@@ -189,12 +189,12 @@ CREATE TABLE public.ai_hits (
 
 CREATE TABLE public.ai_settings (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    model character varying DEFAULT 'claude-haiku-5-5'::character varying NOT NULL,
+    model character varying DEFAULT 'claude-opus-5-5'::character varying NOT NULL,
     api_key text,
     api_key_hint character varying,
     api_key_updated_at timestamp(6) without time zone,
-    input_usd_per_mtok numeric(10,4) DEFAULT 0.1 NOT NULL,
-    output_usd_per_mtok numeric(10,4) DEFAULT 0.5 NOT NULL,
+    input_usd_per_mtok numeric(10,4) DEFAULT 4.0 NOT NULL,
+    output_usd_per_mtok numeric(10,4) DEFAULT 20.0 NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL
 );
@@ -1148,11 +1148,13 @@ CREATE TABLE public.tender_runs (
     new_count integer DEFAULT 0 NOT NULL,
     ai_count integer DEFAULT 0 NOT NULL,
     high_score_count integer DEFAULT 0 NOT NULL,
-    ai_cost_usd numeric(12,6) DEFAULT 0.0 NOT NULL,
+    ai_cost_usd numeric(10,4) DEFAULT 0.0 NOT NULL,
     error_message text,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
     ai_failed_count integer DEFAULT 0 NOT NULL,
+    alerted_at timestamp(6) without time zone,
+    alert_report jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT tender_runs_status CHECK (((status)::text = ANY ((ARRAY['running'::character varying, 'complete'::character varying, 'incomplete'::character varying, 'failed'::character varying])::text[])))
 );
 
@@ -1218,6 +1220,7 @@ CREATE TABLE public.tenders (
     analyzed_at timestamp(6) without time zone,
     converted_at timestamp(6) without time zone,
     opportunity_id uuid,
+    alerted_at timestamp(6) without time zone,
     CONSTRAINT tenders_ai_status CHECK (((ai_status)::text = ANY ((ARRAY['pending'::character varying, 'scored'::character varying, 'failed'::character varying, 'limit'::character varying, 'unconfigured'::character varying])::text[]))),
     CONSTRAINT tenders_converted_opportunity CHECK ((((status)::text = 'converted'::text) = (opportunity_id IS NOT NULL))),
     CONSTRAINT tenders_discard_reason CHECK ((((screening)::text = 'passed'::text) = (discard_reason IS NULL))),
@@ -3136,6 +3139,13 @@ CREATE INDEX index_tenders_on_ai_status ON public.tenders USING btree (ai_status
 
 
 --
+-- Name: index_tenders_on_alerted_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_tenders_on_alerted_at ON public.tenders USING btree (alerted_at);
+
+
+--
 -- Name: index_tenders_on_first_run_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4343,6 +4353,7 @@ ALTER TABLE ONLY public.leads
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261231180000'),
 ('20261231150000'),
 ('20261231120000'),
 ('20261230120000'),

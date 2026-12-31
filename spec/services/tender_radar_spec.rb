@@ -162,6 +162,17 @@ RSpec.describe TenderRadar do
       expect(Tender.order(:sequence_number).pluck(:score)).to eq([ 85, 25 ])
     end
 
+    it "no fim da rodada, avisa por e-mail as novas com nota alta" do
+      Setting[:tender_alert_emails] = [ "rafael@exemplo.com" ]
+      reserved = TenderRun.reserve!(trigger: "manual", now: now)
+      scoring = TenderScoring.new(run: reserved, client: FakeAnthropicClient.new(ai_reply(aderencia: 35)), now: now)
+
+      expect { radar(FakePncpClient.new([ pncp_item(seq: 1) ]), run: reserved, scoring: scoring).run }
+        .to have_enqueued_mail(TenderMailer, :summary)
+      expect(reserved.reload).to have_attributes(alerted_at: be_present, alert_report: include("dispensas" => 1))
+      expect(Tender.sole.alerted_at).to be_present
+    end
+
     it "rodada repetida não chama a IA de novo para o mesmo texto" do
       ai = FakeAnthropicClient.new(ai_reply)
       first = TenderRun.reserve!(trigger: "manual", now: now)

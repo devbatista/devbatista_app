@@ -1,0 +1,30 @@
+<%# Aviso do Radar de licitações (docs/specs/radar-licitacoes). %>
+<% link_style = "color:#{MailerHelper::COLORS[:cyan]}" %>
+<% content_for :preheader, @total.positive? ? "#{@total} dispensa(s) nova(s) com nota #{@min_score} ou mais" : "A busca de licitações precisa de atenção" %>
+<%= mail_label "Radar de licitações" %>
+<%= mail_title(@total.positive? ? "#{pluralize(@total, 'dispensa nova', plural: 'dispensas novas')} com nota #{@min_score} ou mais" : "A busca de #{date_br(@run.started_at)} #{@run.status_failed? ? 'falhou' : 'ficou incompleta'}") %>
+<% if @run.status_failed? %>
+  <%= mail_badge "A busca falhou", "crit" %>
+  <%= mail_text "A busca de #{datetime_br(@run.started_at)} não terminou: #{@run.error_message}" %>
+<% elsif @run.status_incomplete? %>
+  <%= mail_badge "Busca incompleta", "warn" %>
+  <%= mail_text "#{pluralize(@run.failed_pages.size, 'página do PNCP não respondeu', plural: 'páginas do PNCP não responderam')} (#{@run.failed_pages.to_sentence}) na busca de #{datetime_br(@run.started_at)}, mesmo depois de repetir. Dispensas dessas páginas podem estar faltando até a próxima busca." %>
+<% end %>
+<% @tenders.each do |tender| %>
+  <%= mail_fields(
+        "Nota" => "#{tender.score} de 100",
+        "Objeto" => tender.subject.squish.truncate(220),
+        "Órgão" => [ tender.agency_name, tender.location ].compact.join(" · "),
+        "Valor estimado" => tender.estimated_value_cents ? brl(tender.estimated_value_cents) : "Não informado",
+        "Prazo" => tender.proposals_close_at ? "#{datetime_br(tender.proposals_close_at)} (faltam #{tender.days_left} dias)" : "Sem data",
+        "No radar" => link_to("Abrir a dispensa", tender_url(tender), style: link_style)
+      ) %>
+<% end %>
+<% if @total > @tenders.size %>
+  <%= mail_text "E mais #{@total - @tenders.size} na lista do radar." %>
+<% end %>
+<%= mail_button "Abrir o radar", @url %>
+<%= mail_note do %>
+  Atestado e documentos exigidos só se confirmam no edital. Você recebe este e-mail porque está nos avisos do radar, em Configurações → Radar de licitações.
+<% end %>
+<%= mail_link_fallback @url %>

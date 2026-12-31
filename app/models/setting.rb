@@ -46,12 +46,16 @@ class Setting < ApplicationRecord
                                   "plataforma elevatória", "hospedagem em estabelecimento hoteleiro", "hospedagem em hotel", "hospedagem hoteleira" ],
     "tender_deadline_days" => 60,
     "tender_ai_daily_limit" => 100,
-    "tender_min_score" => 60
+    "tender_min_score" => 60,
+    # Avisos do radar (só para o administrador): e-mails, um por linha, e o WhatsApp (DDD + número).
+    "tender_alert_emails" => [],
+    "tender_alert_whatsapp" => ""
   }.freeze
 
   validates :key, presence: true, uniqueness: true, inclusion: { in: DEFAULTS.keys }
   validate :valid_cnpj, if: -> { key == "company_cnpj" && value.present? }
-  validate :valid_whatsapp, if: -> { key == "company_whatsapp" && value.present? }
+  validate :valid_whatsapp, if: -> { key.in?(%w[company_whatsapp tender_alert_whatsapp]) && value.present? }
+  validate :valid_tender_alert_emails, if: -> { key == "tender_alert_emails" }
   validate :valid_pix_key, if: -> { key == "pix_key" && value.present? }
   validate :valid_invoice_draft_days, if: -> { key == "invoice_draft_days" }
   validate :valid_pix_lengths, if: -> { key.in?(%w[pix_receiver_name pix_receiver_city]) && value.present? }
@@ -109,6 +113,11 @@ class Setting < ApplicationRecord
 
   def valid_tender_deadline_days
     errors.add(:base, "Radar de licitações: dias à frente de 1 a 180") unless value.to_i.between?(1, 180)
+  end
+
+  def valid_tender_alert_emails
+    invalid = Array(value).reject { |email| email.to_s.match?(URI::MailTo::EMAIL_REGEXP) }
+    errors.add(:base, "Radar de licitações: e-mail inválido nos avisos (#{invalid.join(', ')})") if invalid.any?
   end
 
   def valid_tender_ai_daily_limit

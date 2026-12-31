@@ -48,6 +48,20 @@ module TendersHelper
     number_to_currency(value.to_d, unit: "US$", separator: ",", delimiter: ".", format: "%u %n", precision: value.to_d < 1 ? 4 : 2)
   end
 
+  # O que aconteceu com o aviso da rodada (TenderAlerts), em uma linha.
+  def tender_alert_summary(run)
+    report = run.alert_report
+    return "ainda não avisada" if run.alerted_at.nil?
+    return "nada a avisar (nenhuma dispensa nova com nota #{Setting[:tender_min_score]} ou mais)" if report["silencio"]
+    return "avisada" if report.blank?
+
+    channels = { "email" => "e-mail", "whatsapp" => "WhatsApp" }.filter_map do |key, label|
+      channel = report[key] || next
+      channel["enviado"] ? "#{label} para #{channel['para']}" : "#{label}: #{channel['motivo']}"
+    end
+    "#{pluralize(report['dispensas'].to_i, 'dispensa', plural: 'dispensas')} no aviso · #{channels.join(' · ')}"
+  end
+
   def tender_run_badge(run)
     status_badge(run.status_label, RUN_STATUS_TONES[run.status])
   end

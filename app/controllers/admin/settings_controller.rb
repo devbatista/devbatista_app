@@ -23,6 +23,7 @@ module Admin
                                              :email_enabled, :daily_run_time, :session_timeout_minutes, :proposal_alert_days, :recurrence_months, :invoice_draft_days,
                                              :pix_key, :pix_key_type, :pix_receiver_name, :pix_receiver_city, :bank_details,
                                              :tender_deadline_days, :tender_keywords, :tender_exclusion_terms, :tender_ai_daily_limit, :tender_min_score,
+                                             :tender_alert_emails, :tender_alert_whatsapp,
                                              contract_alert_days: [], domain_alert_days: [], loss_reasons: [],
                                              expense_categories: [], cost_centers: [])
       # O tipo escolhido na tela só serve para normalizar a chave; não é uma configuração.
@@ -30,7 +31,8 @@ module Admin
       raw.to_h.to_h do |key, value|
         next [ key, PixKey.normalize(pix_type, value) ] if key == "pix_key"
         next [ key, value.to_s.gsub(/\D/, "") ] if key == "company_cnpj"
-        next [ key, value.to_s.gsub(/\D/, "").sub(/\A55(?=\d{10,11}\z)/, "") ] if key == "company_whatsapp"
+        next [ key, value.to_s.gsub(/\D/, "").sub(/\A55(?=\d{10,11}\z)/, "") ] if key.in?(%w[company_whatsapp tender_alert_whatsapp])
+        next [ key, value.to_s.split(/[\s,;]+/).map { |email| email.strip.downcase }.compact_blank.uniq ] if key == "tender_alert_emails"
 
         case Setting::DEFAULTS[key]
         when Array
