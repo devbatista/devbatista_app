@@ -32,6 +32,42 @@ RSpec.describe "Servidor MCP" do
     expect(response).to have_http_status(:unauthorized)
   end
 
+  describe "tools/list e as instruções" do
+    # Identificadores das instruções que são parâmetros ou campos de resposta, não ferramentas. Um
+    # identificador novo nas instruções que não seja ferramenta entra aqui de propósito.
+    let(:not_tools) { %w[proximo_passo_em com_resposta_whatsapp_desde precisa_aprovacao primeira_visita publicacao_pncp link_edital] }
+    # O que o claude.ai guardava inteiro em 30/12/2026: as 31 primeiras tools, 44.538 bytes. Acima disso
+    # as do fim sumiam do conector, sem erro (comentário em Mcp::Endpoint::TOOLS).
+    let(:delivered_bytes) { 44_500 }
+    # Ficam por último e podem sobrar até o tools/list inteiro caber (etapa 2).
+    let(:overflow_tools) { %w[visitas_resumo visitas_por_dimensao acessos_ia] }
+
+    def listed_tools
+      mcp("tools/list")
+      expect(response).to have_http_status(:ok)
+      expect(tool_result).not_to have_key("nextCursor")
+      tool_result["tools"]
+    end
+
+    it "toda ferramenta citada nas instruções está no tools/list" do
+      cited = Mcp::Endpoint::INSTRUCTIONS.scan(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/).uniq - not_tools
+      expect(cited - listed_tools.map { _1["name"] }).to be_empty
+    end
+
+    it "o tools/list traz todas as ferramentas registradas, numa página só" do
+      expect(listed_tools.map { _1["name"] }).to eq(Mcp::Endpoint::TOOLS.map(&:name_value))
+    end
+
+    it "tudo antes das visitas do site cabe no tamanho que o claude.ai guarda inteiro" do
+      tools = listed_tools
+      names = tools.map { _1["name"] }
+      expect(names.last(overflow_tools.size)).to eq(overflow_tools)
+
+      before_overflow = tools.first(tools.size - overflow_tools.size)
+      expect(before_overflow.sum { _1.to_json.bytesize }).to be <= delivered_bytes
+    end
+  end
+
   it "lista as tools, marcando as de leitura" do
     mcp("tools/list")
     tool = tool_result["tools"].find { |t| t["name"] == "opcoes_comerciais" }
