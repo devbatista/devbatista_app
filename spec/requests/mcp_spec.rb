@@ -36,12 +36,6 @@ RSpec.describe "Servidor MCP" do
     # Identificadores das instruções que são parâmetros ou campos de resposta, não ferramentas. Um
     # identificador novo nas instruções que não seja ferramenta entra aqui de propósito.
     let(:not_tools) { %w[proximo_passo_em com_resposta_whatsapp_desde precisa_aprovacao primeira_visita publicacao_pncp link_edital] }
-    # O que o claude.ai guardava inteiro em 30/12/2026: as 31 primeiras tools, 44.538 bytes. Acima disso
-    # as do fim sumiam do conector, sem erro (comentário em Mcp::Endpoint::TOOLS).
-    let(:delivered_bytes) { 44_500 }
-    # Ficam por último e podem sobrar até o tools/list inteiro caber (etapa 2).
-    let(:overflow_tools) { %w[visitas_resumo visitas_por_dimensao acessos_ia] }
-
     def listed_tools
       mcp("tools/list")
       expect(response).to have_http_status(:ok)
@@ -58,13 +52,14 @@ RSpec.describe "Servidor MCP" do
       expect(listed_tools.map { _1["name"] }).to eq(Mcp::Endpoint::TOOLS.map(&:name_value))
     end
 
-    it "tudo antes das visitas do site cabe no tamanho que o claude.ai guarda inteiro" do
-      tools = listed_tools
-      names = tools.map { _1["name"] }
-      expect(names.last(overflow_tools.size)).to eq(overflow_tools)
+    it "a versão do servidor muda quando o catálogo de tools muda" do
+      mcp("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "teste", version: "1" } })
+      expect(tool_result.dig("serverInfo", "version")).to eq(Mcp::Endpoint::VERSION).and match(/\A1\.0\.0\+\h{8}\z/)
 
-      before_overflow = tools.first(tools.size - overflow_tools.size)
-      expect(before_overflow.sum { _1.to_json.bytesize }).to be <= delivered_bytes
+      expect(Mcp::Endpoint.version(Mcp::Endpoint::TOOLS)).to eq(Mcp::Endpoint::VERSION)
+      expect(Mcp::Endpoint.version(Mcp::Endpoint::TOOLS.first(10))).not_to eq(Mcp::Endpoint::VERSION)
+      changed = Class.new(Mcp::Tools::VerLicitacao) { description "Outra descrição." }
+      expect(Mcp::Endpoint.version(Mcp::Endpoint::TOOLS.map { _1 == Mcp::Tools::VerLicitacao ? changed : _1 })).not_to eq(Mcp::Endpoint::VERSION)
     end
   end
 
