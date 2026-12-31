@@ -95,6 +95,13 @@ RSpec.describe "Radar de licitações" do
       expect(response.body).not_to include("ficou incompleta", "falhou")
     end
 
+    it "mostra o que aconteceu com o aviso da rodada" do
+      create(:tender_run, alerted_at: Time.current, alert_report: { "dispensas" => 2, "email" => { "enviado" => true, "para" => "rafael@exemplo.com" },
+                                                                   "whatsapp" => { "enviado" => false, "motivo" => "template radar_licitacoes_resumo não aprovado na Meta" } })
+      get tenders_path
+      expect(response.body).to include("Aviso:", "2 dispensas no aviso", "e-mail para rafael@exemplo.com", "WhatsApp: template radar_licitacoes_resumo não aprovado na Meta")
+    end
+
     it "mostra os números da IA e avisa quando ela falhou ou não está configurada" do
       create(:tender_run, ai_count: 26, ai_failed_count: 2, high_score_count: 7, ai_cost_usd: BigDecimal("0.4211"))
       get tenders_path
@@ -427,6 +434,15 @@ RSpec.describe "Radar de licitações" do
       expect(Setting[:tender_deadline_days]).to eq(45)
       get admin_settings_path(aba: "radar")
       expect(response.body).to include("Palavras-chave", "Termos que excluem", "software\nportal")
+    end
+
+    it "destinatários dos avisos: e-mails e WhatsApp" do
+      patch admin_settings_path, params: { aba: "radar", settings: { tender_alert_emails: "Rafael@Exemplo.com\r\noutro@exemplo.com, rafael@exemplo.com", tender_alert_whatsapp: "+55 (11) 98765-4321" } }
+      expect(Setting[:tender_alert_emails]).to eq(%w[rafael@exemplo.com outro@exemplo.com])
+      expect(Setting[:tender_alert_whatsapp]).to eq("11987654321")
+
+      patch admin_settings_path, params: { aba: "radar", settings: { tender_alert_emails: "não-é-email" } }
+      expect(flash[:alert]).to include("e-mail inválido nos avisos")
     end
 
     it "não aceita a lista de palavras-chave vazia" do

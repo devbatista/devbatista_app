@@ -1,4 +1,4 @@
-# Radar de licitações — v1 (PR 1: busca, dados, filtro e lista · PR 2: nota por IA · PR 3: validação, "Virar oportunidade" e painel do teste)
+# Radar de licitações — v1 (PR 1: busca, dados, filtro e lista · PR 2: nota por IA · PR 3: validação, "Virar oportunidade" e painel do teste · PR 4: avisos)
 
 Dezembro de 2026 · Busca diária das dispensas eletrônicas abertas no PNCP, no Brasil todo. O radar separa as que combinam com a DevBatista e mostra numa tela de validação. Quem decide o que vira oportunidade no Comercial é o administrador; o radar nunca cria sozinho.
 
@@ -132,6 +132,36 @@ Todas voltam para a fila na próxima rodada. Mudou o objeto ou a informação co
 
 Também mostra quantas rodadas houve no período e quantas ficaram incompletas ou falharam.
 
+## Avisos por e-mail e WhatsApp (PR 4)
+
+`TenderAlerts`, chamado pelo `TenderRadar` quando a rodada termina (completa, incompleta ou com falha). Só para o administrador: os destinatários ficam em **Configurações → Radar de licitações → Avisos** (e-mails, um por linha, e um WhatsApp), nunca no código.
+
+| Regra | Como |
+| --- | --- |
+| Uma vez por rodada | `tender_runs.alerted_at`, reservado com a rodada travada; os envios saem depois do commit |
+| Quando avisa | Há dispensa nova com a nota mínima ou mais (aprovada no filtro, Nova ou Em análise, ainda recebendo proposta), ou a rodada falhou ou ficou incompleta. Sem nada disso, silêncio (`alert_report: { silencio: true }`) |
+| Conteúdo | Até 5 dispensas, pela nota: nota, objeto, órgão, município/UF, valor estimado ("Não informado" quando vazio), prazo com dias que faltam e link da dispensa no radar; o total ("e mais N na lista") e o alerta da rodada incompleta ou com falha |
+| Nunca duas vezes | `tenders.alerted_at`, gravado em todas as dispensas do aviso (as 5 listadas e as do "e mais N") quando ao menos um canal enviou. Sem nenhum canal configurado, as dispensas continuam novas para o próximo aviso |
+| E-mail | `TenderMailer#summary`, pela fila (deliver_later). Respeita o "e-mail ligado" de Configurações. Pré-visualização em `/rails/mailers/tender_mailer` |
+| WhatsApp | Pelo número conectado da DevBatista (`Whatsapp::Outbound`), sempre por template, porque o aviso quase nunca cai na janela de 24 horas. A mensagem aparece na conversa do Admin como as outras. Sem template aprovado, sem número conectado ou sem destinatário, o e-mail segue sozinho e a rodada registra o motivo |
+| Na tela | A linha "Aviso" da última rodada diz o que foi enviado e por quê não, por canal |
+
+**Templates do WhatsApp** (categoria Utilidade, português do Brasil), a cadastrar em WhatsApp → Templates. O Admin aceita variáveis nomeadas, como abaixo, ou posicionais ({{1}}, {{2}}…), na mesma ordem.
+
+`radar_licitacoes_resumo`, quando há dispensa nova com nota alta:
+
+> Radar de licitações: a busca de {{data}} encontrou {{quantidade}} dispensa(s) nova(s) com nota {{nota_minima}} ou mais. A de maior nota é {{maior}}, com {{pontos}} pontos. Veja a lista completa no Admin.
+
+Exemplos para a Meta: `data` 04/01/2027 · `quantidade` 3 · `nota_minima` 60 · `maior` Desenvolvimento de sistema web de protocolo (MUNICIPIO DE EXEMPLO, Exemplo/MG) · `pontos` 85. Botão de URL estático "Abrir o radar" → `https://admin.devbatista.com/tenders`.
+
+`radar_licitacoes_falha`, quando a rodada falhou ou ficou incompleta:
+
+> Radar de licitações: a busca de {{data}} terminou {{situacao}}. {{detalhe}} Confira o detalhe no Admin.
+
+Exemplos: `data` 04/01/2027 · `situacao` incompleta · `detalhe` 2 de 18 páginas do PNCP não responderam, mesmo depois de repetir. Mesmo botão "Abrir o radar".
+
+Se houver dispensa nova e a rodada também ficar incompleta, vão os dois templates; o e-mail é um só.
+
 ## Modelo de dados
 
 | Tabela | Conteúdo |
@@ -142,6 +172,8 @@ Também mostra quantas rodadas houve no período e quantas ficaram incompletas o
 PR 2 acrescenta em `tenders`: `ai_status`, `ai_error`, `score`, `score_adherence`, `score_recurrence`, `score_feasibility`, `score_deadline`, `score_value`, `ai_justification`, `ai_attention`, `ai_discard`, `ai_discard_reason`, `ai_model`, `ai_scored_at`, `ai_cost_usd`, `ai_content_digest` (o texto que a IA avaliou); em `tender_runs`, `ai_failed_count`; e a tabela `ai_settings` (`model`, `api_key` criptografada, `api_key_hint`, `api_key_updated_at`, `input_usd_per_mtok`, `output_usd_per_mtok`).
 
 PR 3 acrescenta em `tenders`: `notes`, `would_bid`, `requires_certificate` (`yes` Sim · `no` Não · `unknown` Não sei), `user_discard_reason`, `analyzed_at`, `converted_at` e `opportunity_id` (único, chave estrangeira). Check constraints: `requires_certificate` nos três valores; Descartada exige `user_discard_reason`; Virou oportunidade se e só se há `opportunity_id`.
+
+PR 4 acrescenta `tenders.alerted_at` e, em `tender_runs`, `alerted_at` e `alert_report` (jsonb: quantas dispensas e, por canal, se enviou e para quem, ou o motivo).
 
 Check constraints: status da rodada nos quatro valores; `screening` em `passed`/`discarded`; `discard_reason` preenchido se e só se descartada. `Tender` é auditado (área `licitacoes`, sem o `raw`, o `content_digest` e o "visto por último").
 

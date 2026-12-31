@@ -29,6 +29,7 @@
       <div><dt>Nota <%= Setting[:tender_min_score] %> ou mais</dt><dd class="mono"><%= last_run.high_score_count %></dd></div>
       <div><dt>Custo estimado da IA</dt><dd class="mono"><%= usd(last_run.ai_cost_usd) %></dd></div>
     </dl>
+    <p class="caption" style="margin:0;padding:0 20px 16px"><b class="strong">Aviso:</b> <%= tender_alert_summary(last_run) %></p>
   </section>
 <% elsif !current_run %>
   <div class="callout"><span>Nenhuma rodada ainda. A primeira roda no próximo dia útil às 06:40, ou agora, em "Buscar agora".</span></div>
