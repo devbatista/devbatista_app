@@ -55,6 +55,18 @@ class Tender < ApplicationRecord
   # Maior nota primeiro; sem nota no fim, pelo prazo.
   scope :by_score, -> { order(Arel.sql("tenders.score DESC NULLS LAST, tenders.proposals_close_at ASC NULLS LAST"), :created_at) }
   scope :without_score, -> { where.not(ai_status: "scored") }
+  # Nota mínima sem esconder quem está sem nota (lista da tela e buscar_licitacoes do MCP).
+  scope :min_score_or_unscored, ->(min) { where(score: min.to_i..).or(where.not(ai_status: "scored")) }
+  # Prazo: "encerrado" ou encerra em até N dias (3, 7, 15, 30). Outro valor não filtra.
+  DEADLINE_FILTERS = { "3" => "Encerra em até 3 dias", "7" => "Encerra em até 7 dias", "15" => "Encerra em até 15 dias",
+                       "30" => "Encerra em até 30 dias", "encerrado" => "Prazo encerrado" }.freeze
+  scope :deadline_filter, lambda { |key, now = Time.current|
+    case key.to_s
+    when "encerrado" then where(proposals_close_at: ..now)
+    when *DEADLINE_FILTERS.keys then where(proposals_close_at: now..(now + key.to_i.days).end_of_day)
+    else all
+    end
+  }
   # Para a IA avaliar: passou no filtro, ainda recebe proposta, o usuário não descartou nem
   # converteu, e não tem nota para o texto atual (nova, falhou, limite, sem chave ou texto mudou).
   scope :needing_score, lambda { |now = Time.current|
@@ -130,11 +142,14 @@ class Tender < ApplicationRecord
     end
   end
 
-  # A IA sugeriu descartar: vai para Descartadas pelo filtro (se ainda estava aprovada).
+  # A IA sugeriu descartar: vai para Descartadas pelo filtro (se ainda estava aprovada). Reavaliada sem
+  # descarte (nota pelo MCP com substituir), volta para a lista.
   def apply_ai_discard!
-    return unless ai_discard? && screening_passed?
-
-    update!(screening: "discarded", discard_reason: "ai_discard", discard_detail: ai_discard_label)
+    if ai_discard? && screening_passed?
+      update!(screening: "discarded", discard_reason: "ai_discard", discard_detail: ai_discard_label)
+    elsif !ai_discard? && discard_reason == "ai_discard"
+      update!(screening: "passed", discard_reason: nil, discard_detail: nil)
+    end
   end
 
   def ai_discard_label
