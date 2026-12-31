@@ -1,4 +1,4 @@
-# Radar de licitações — v1 (PR 1: busca, dados, filtro e lista · PR 2: nota por IA)
+# Radar de licitações — v1 (PR 1: busca, dados, filtro e lista · PR 2: nota por IA · PR 3: validação, "Virar oportunidade" e painel do teste)
 
 Dezembro de 2026 · Busca diária das dispensas eletrônicas abertas no PNCP, no Brasil todo. O radar separa as que combinam com a DevBatista e mostra numa tela de validação. Quem decide o que vira oportunidade no Comercial é o administrador; o radar nunca cria sozinho.
 
@@ -94,6 +94,44 @@ Todas voltam para a fila na próxima rodada. Mudou o objeto ou a informação co
 
 **Na rodada:** `ai_count` (chamadas), `ai_failed_count`, `high_score_count` (as vistas na rodada, aprovadas, com nota mínima ou mais) e `ai_cost_usd` (estimado pelo uso devolvido pela API e os preços do painel, com 6 casas). A tela avisa quando a IA falhou em alguma ou não está configurada.
 
+## Validação, "Virar oportunidade" e painel do teste (PR 3)
+
+**Lista para validar** (`/tenders`), ordenada pela nota. Filtros:
+
+| Filtro | Comportamento |
+| --- | --- |
+| Status | Nova, Em análise, Descartada, Virou oportunidade |
+| UF | As UFs presentes na lista |
+| Nota mínima | Padrão: a de Configurações (60). Opções de 0 a 80. **Nunca esconde quem está sem nota**: elas continuam na lista, no fim |
+| Prazo | Encerra em até 3, 7, 15 ou 30 dias, ou Prazo encerrado |
+| Sem nota | Só as sem nota da IA (a nota mínima não se aplica) |
+
+**Na dispensa** (`/tenders/:id`), com escrita na área `licitacoes`:
+- **Análise** (`PATCH /tenders/:id`): "Disputaria?" (sim, não), "Exige atestado?" (sim, não, não sei; a tela lembra de confirmar no edital) e anotação, até 5.000 caracteres. Marcar uma Nova a põe Em análise e grava `analyzed_at`.
+- **Descartar** (`PATCH /tenders/:id/discard`), com motivo obrigatório (texto livre, com sugestões). **Reabrir** (`PATCH /tenders/:id/reopen`) volta para Em análise.
+- **Virar oportunidade** (`POST /tenders/:id/opportunity`), com confirmação, pelo `TenderConversion`. Exige também criar oportunidade no Comercial; se o órgão ainda não é empresa, exige criar empresa em Clientes (sem isso, a tela explica e não cria nada). Os detalhes estão na tabela abaixo.
+
+| Tema | Regra |
+| --- | --- |
+| Órgão | Empresa achada pelo CNPJ do órgão; se não existe, criada como **Prospect**, com a razão social (nome e razão), o município, a UF e a nota "Órgão público cadastrado pelo Radar de licitações". Sem CNPJ na publicação, não converte. Lead não é usado |
+| Oportunidade | Título "Dispensa · objeto", etapa **Proposta** (probabilidade 50%), valor estimado (não informado vira 0, como no Comercial), responsável quem clicou, previsão de fechamento no encerramento + 30 dias, próximo passo "Enviar proposta da dispensa (encerra dd/mm/aaaa às hh:mm)" no encerramento das propostas, para aparecer em Próximos passos. As observações levam órgão, objeto, encerramento, valor, nota da IA, link do edital e o aviso do atestado |
+| Ligação | `tenders.opportunity_id` (índice único) e `Opportunity has_one :tender`. A licitação fica "Virou oportunidade"; a oportunidade mostra a origem, com link para a dispensa |
+| Clique duplo | A licitação é travada (lock) e, se já tem oportunidade, devolve a mesma, sem criar outra. O índice único garante no banco |
+| Apagar a oportunidade | A ligação é desfeita antes e a licitação volta para Em análise |
+| Descartada | Não converte; reabra antes |
+
+**Painel do teste** (`/tenders/test-panel`): períodos prontos (últimos 7 dias, últimos 30 dias, este mês, desde a 1ª rodada) ou datas de/até. Mostra os números, sem concluir nada:
+
+| Número | Como conta |
+| --- | --- |
+| Total lido | Soma do lido nas rodadas terminadas do período. A mesma dispensa aberta conta em cada rodada que a leu |
+| Passaram nas palavras-chave | Dispensas guardadas no período com palavra-chave (depois dos termos que excluem), uma vez cada |
+| Nota 60 ou mais | Das guardadas no período, com nota mínima ou mais |
+| Marquei "disputaria" | Das guardadas no período, com "disputaria: sim" |
+| Disputaria e não exige atestado | Dessas, com "exige atestado: não" |
+
+Também mostra quantas rodadas houve no período e quantas ficaram incompletas ou falharam.
+
 ## Modelo de dados
 
 | Tabela | Conteúdo |
@@ -102,6 +140,8 @@ Todas voltam para a fila na próxima rodada. Mudou o objeto ou a informação co
 | `tenders` | `pncp_control_number` (único), `subject` (objeto), `additional_info`, `agency_name`, `agency_cnpj`, `unit_name`, `city`, `state`, `estimated_value_cents`, `awarded_value_cents`, `proposals_open_at`, `proposals_close_at`, `published_at`, `situation_id`, `situation_name`, `instrument_type`, `legal_basis`, `year`, `sequence_number`, `source_url`, `raw` (o JSON original), `content_digest`, `screening` (`passed` · `discarded`), `discard_reason`, `discard_detail`, `matched_keywords`, `status` (`new` Nova · `analyzing` Em análise · `discarded` Descartada · `converted` Virou oportunidade), `first_run_id`, `last_run_id`, `last_seen_at` |
 
 PR 2 acrescenta em `tenders`: `ai_status`, `ai_error`, `score`, `score_adherence`, `score_recurrence`, `score_feasibility`, `score_deadline`, `score_value`, `ai_justification`, `ai_attention`, `ai_discard`, `ai_discard_reason`, `ai_model`, `ai_scored_at`, `ai_cost_usd`, `ai_content_digest` (o texto que a IA avaliou); em `tender_runs`, `ai_failed_count`; e a tabela `ai_settings` (`model`, `api_key` criptografada, `api_key_hint`, `api_key_updated_at`, `input_usd_per_mtok`, `output_usd_per_mtok`).
+
+PR 3 acrescenta em `tenders`: `notes`, `would_bid`, `requires_certificate` (`yes` Sim · `no` Não · `unknown` Não sei), `user_discard_reason`, `analyzed_at`, `converted_at` e `opportunity_id` (único, chave estrangeira). Check constraints: `requires_certificate` nos três valores; Descartada exige `user_discard_reason`; Virou oportunidade se e só se há `opportunity_id`.
 
 Check constraints: status da rodada nos quatro valores; `screening` em `passed`/`discarded`; `discard_reason` preenchido se e só se descartada. `Tender` é auditado (área `licitacoes`, sem o `raw`, o `content_digest` e o "visto por último").
 

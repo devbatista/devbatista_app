@@ -132,7 +132,7 @@ RSpec.describe TenderScoring do
       changed = create(:tender, ai_status: "scored", score: 70, ai_content_digest: "antigo", content_digest: "novo")
       create(:tender, :filtered)
       create(:tender, proposals_close_at: now - 1.hour)
-      create(:tender, status: "discarded")
+      create(:tender, status: "discarded", user_discard_reason: "Fora do perfil")
       failed = create(:tender, ai_status: "failed")
 
       expect(Tender.needing_score(now)).to contain_exactly(tender, changed, failed)

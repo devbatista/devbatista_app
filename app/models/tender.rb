@@ -31,13 +31,21 @@ class Tender < ApplicationRecord
                 ignore: %w[raw content_digest last_seen_at last_run_id ai_status ai_error ai_scored_at ai_cost_usd ai_content_digest ai_model]
   labeled_enum :status, { new: "Nova", analyzing: "Em análise", discarded: "Descartada", converted: "Virou oportunidade" }, prefix: :status
   labeled_enum :screening, { passed: "Passou no filtro", discarded: "Descartada pelo filtro" }, prefix: :screening
+  labeled_enum :requires_certificate, { yes: "Sim", no: "Não", unknown: "Não sei" }, prefix: :certificate, validate: { allow_nil: true }
+
+  # Sugestões do motivo ao descartar (texto livre na tela).
+  USER_DISCARD_REASONS = [ "Fora do perfil", "Exige atestado", "Prazo curto", "Valor baixo", "Serviço presencial", "Já encerrada" ].freeze
 
   belongs_to :first_run, class_name: "TenderRun", optional: true
   belongs_to :last_run, class_name: "TenderRun", optional: true
+  belongs_to :opportunity, optional: true
 
   validates :pncp_control_number, :subject, :content_digest, presence: true
   validates :discard_reason, inclusion: { in: DISCARD_REASONS.keys }, if: :screening_discarded?
   validates :discard_reason, absence: true, if: :screening_passed?
+  validates :user_discard_reason, presence: { message: "é obrigatório ao descartar" }, if: :status_discarded?
+  validates :opportunity, presence: true, if: :status_converted?
+  validates :notes, length: { maximum: 5_000 }
 
   # Lista de validação: o que passou no filtro, mais o que o usuário já tocou (mesmo que a triagem
   # tenha mudado depois).
@@ -131,6 +139,35 @@ class Tender < ApplicationRecord
 
   def ai_discard_label
     TenderScoring::DISCARD_REASONS[ai_discard_reason]
+  end
+
+  # "Disputaria?" e "exige atestado?" e a anotação. Marcar uma nova a põe Em análise.
+  def record_analysis!(attrs, now: Time.current)
+    assign_attributes(attrs.slice(:notes, :would_bid, :requires_certificate))
+    self.status = "analyzing" if status_new? && (would_bid_changed? || requires_certificate_changed? || notes_changed?)
+    self.analyzed_at = now if would_bid_changed? || requires_certificate_changed?
+    save!
+  end
+
+  def discard!(reason)
+    return false if status_converted?
+
+    update(status: "discarded", user_discard_reason: reason.to_s.strip.presence)
+  end
+
+  def reopen!
+    return false unless status_discarded?
+
+    update(status: "analyzing", user_discard_reason: nil)
+  end
+
+  # Chamado pela oportunidade antes de ser apagada: a licitação volta para Em análise.
+  def unlink_opportunity!
+    update!(status: "analyzing", opportunity: nil, converted_at: nil)
+  end
+
+  def would_bid_label
+    { true => "Disputaria", false => "Não disputaria" }[would_bid]
   end
 
   def ai_status_label

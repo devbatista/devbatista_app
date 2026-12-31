@@ -62,9 +62,19 @@ Rails.application.routes.draw do
   end
 
   # Radar de licitações (/tenders, docs/specs/radar-licitacoes), separado do Comercial: a lista de
-  # validação, as descartadas pelo filtro (/tenders/discarded) e o "Buscar agora" (POST /tender-runs).
-  resources :tenders, only: %i[index show] do
-    get :discarded, on: :collection
+  # validação, as descartadas pelo filtro (/tenders/discarded), o painel do teste (/tenders/test-panel)
+  # e o "Buscar agora" (POST /tender-runs). Na dispensa: a análise (PATCH), descartar, reabrir e o
+  # "Virar oportunidade" (POST /tenders/:id/opportunity).
+  resources :tenders, only: %i[index show update] do
+    collection do
+      get :discarded
+      get :panel, path: "test-panel"
+    end
+    member do
+      patch :discard
+      patch :reopen
+      post :opportunity, action: :convert
+    end
   end
   resources :tender_runs, path: "tender-runs", only: :create
 

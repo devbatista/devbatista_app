@@ -21,6 +21,10 @@ class Opportunity < ApplicationRecord
   belongs_to :user
   has_many :proposals, dependent: :nullify
   has_many :interactions, as: :subject, dependent: :destroy
+  # Licitação do Radar que virou esta oportunidade ("Virar oportunidade", TenderConversion).
+  has_one :tender, dependent: nil
+
+  before_destroy :unlink_tender
 
   validates :title, presence: true
   validates :estimated_value_cents, numericality: { greater_than_or_equal_to: 0 }
@@ -54,6 +58,10 @@ class Opportunity < ApplicationRecord
   private
 
   def status_attribute = :stage
+
+  def unlink_tender
+    tender&.unlink_opportunity!
+  end
 
   # Ao mudar de etapa, a probabilidade acompanha a sugestão da etapa, a menos que a
   # pessoa tenha informado outra no mesmo salvamento.

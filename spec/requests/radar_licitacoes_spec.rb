@@ -161,6 +161,152 @@ RSpec.describe "Radar de licitações" do
     end
   end
 
+  describe "validação" do
+    before { sign_in admin }
+
+    let(:tender) { create(:tender, agency_cnpj: CnpjHelper.generate(55_667_788)) }
+
+    it "marca disputaria, exige atestado e a anotação; a nova passa a Em análise" do
+      patch tender_path(tender), params: { tender: { would_bid: "1", requires_certificate: "unknown", notes: "  Ver item 5 do edital  " } }
+
+      expect(tender.reload).to have_attributes(status: "analyzing", would_bid: true, requires_certificate: "unknown", notes: "Ver item 5 do edital", analyzed_at: be_present)
+      follow_redirect!
+      expect(response.body).to include("Análise salva", "Ver item 5 do edital", "Em análise")
+
+      patch tender_path(tender), params: { tender: { would_bid: "0", requires_certificate: "yes" } }
+      expect(tender.reload).to have_attributes(would_bid: false, requires_certificate: "yes")
+    end
+
+    it "descartar exige motivo; reabrir volta para Em análise" do
+      patch discard_tender_path(tender), params: { motivo: " " }
+      expect(flash[:alert]).to include("motivo")
+      expect(tender.reload.status).to eq("new")
+
+      patch discard_tender_path(tender), params: { motivo: "Exige atestado" }
+      expect(tender.reload).to have_attributes(status: "discarded", user_discard_reason: "Exige atestado")
+      get tender_path(tender)
+      expect(response.body).to include("Descartada por você:", "Exige atestado", "Reabrir")
+      expect(response.body).not_to include("Virar oportunidade")
+
+      patch reopen_tender_path(tender)
+      expect(tender.reload).to have_attributes(status: "analyzing", user_discard_reason: nil)
+    end
+
+    it "Virar oportunidade com confirmação; clique duplo não duplica; as duas ficam ligadas" do
+      get tender_path(tender)
+      expect(response.body).to include("Virar oportunidade", "data-turbo-confirm=\"Criar a oportunidade no Comercial")
+
+      2.times { post opportunity_tender_path(tender) }
+
+      expect(Opportunity.count).to eq(1)
+      opportunity = Opportunity.sole
+      expect(tender.reload).to have_attributes(status: "converted", opportunity: opportunity)
+      expect(flash[:notice]).to include("já tinha virado oportunidade")
+
+      get tender_path(tender)
+      expect(response.body).to include("Virou oportunidade", "Ver oportunidade", edit_opportunity_path(opportunity))
+      expect(response.body).not_to include(%(action="#{opportunity_tender_path(tender)}"))
+
+      get edit_opportunity_path(opportunity)
+      expect(response.body).to include("Radar de licitações", tender_path(tender))
+    end
+
+    it "a primeira conversão avisa que o órgão virou empresa Prospect" do
+      post opportunity_tender_path(tender)
+      expect(flash[:notice]).to include("Oportunidade criada no Comercial com o órgão cadastrado como empresa Prospect")
+    end
+
+    it "quem só lê o radar não analisa nem converte; sem acesso ao Comercial não converte" do
+      sign_in create(:user, role: create(:role, permissions: { "licitacoes" => "read" }))
+      patch tender_path(tender), params: { tender: { would_bid: "1" } }
+      expect(response).to have_http_status(:forbidden)
+      post opportunity_tender_path(tender)
+      expect(response).to have_http_status(:forbidden)
+
+      sign_in create(:user, role: create(:role, permissions: { "licitacoes" => "edit" }))
+      post opportunity_tender_path(tender)
+      expect(response).to have_http_status(:forbidden)
+      expect(Opportunity.count).to eq(0)
+
+      get tender_path(tender)
+      expect(response.body).not_to include("Virar oportunidade")
+    end
+
+    it "sem permissão de cadastrar empresa, avisa que o órgão precisa existir" do
+      sign_in create(:user, role: create(:role, permissions: { "licitacoes" => "edit", "comercial" => "edit", "clientes" => "read" }))
+      post opportunity_tender_path(tender)
+      expect(flash[:alert]).to include("seu perfil não cadastra empresas")
+      expect(Opportunity.count).to eq(0)
+    end
+  end
+
+  describe "filtros da lista" do
+    before { sign_in admin }
+
+    it "nota mínima padrão 60, sem esconder quem está sem nota" do
+      create(:tender, subject: "Nota 85", score: 85, ai_status: "scored")
+      create(:tender, subject: "Nota 45", score: 45, ai_status: "scored")
+      create(:tender, subject: "Sem nota ainda", ai_status: "pending")
+
+      get tenders_path
+      expect(response.body).to include("Nota 85", "Sem nota ainda", "Nota 60 ou mais, e as que estão sem nota")
+      expect(response.body).not_to include("Nota 45")
+
+      get tenders_path(nota_minima: "40")
+      expect(response.body).to include("Nota 85", "Nota 45", "Sem nota ainda")
+    end
+
+    it "por UF e por prazo" do
+      create(:tender, subject: "Em Minas", state: "MG", proposals_close_at: 2.days.from_now)
+      create(:tender, subject: "Na Bahia", state: "BA", proposals_close_at: 20.days.from_now)
+      create(:tender, subject: "Já encerrou", state: "SP", proposals_close_at: 2.hours.ago)
+
+      get tenders_path(uf: "BA", nota_minima: "0")
+      expect(response.body).to include("Na Bahia")
+      expect(response.body).not_to include("Em Minas")
+
+      get tenders_path(prazo: "7", nota_minima: "0")
+      expect(response.body).to include("Em Minas")
+      expect(response.body).not_to include("Na Bahia", "Já encerrou")
+
+      get tenders_path(prazo: "encerrado", nota_minima: "0")
+      expect(response.body).to include("Já encerrou")
+      expect(response.body).not_to include("Em Minas")
+    end
+  end
+
+  describe "painel do teste" do
+    before { sign_in admin }
+
+    it "mostra os números do período, sem concluir" do
+      travel_to(Time.zone.parse("2027-01-20 12:00")) do
+        create(:tender_run, started_at: Time.zone.parse("2027-01-18 06:40"), finished_at: Time.zone.parse("2027-01-18 06:50"), fetched_count: 877)
+        create(:tender_run, started_at: Time.zone.parse("2027-01-19 06:40"), finished_at: Time.zone.parse("2027-01-19 06:50"), fetched_count: 870, status: "incomplete")
+        create(:tender_run, started_at: Time.zone.parse("2026-12-01 06:40"), finished_at: Time.zone.parse("2026-12-01 06:50"), fetched_count: 999)
+        within = { created_at: Time.zone.parse("2027-01-18 06:45") }
+        create(:tender, within.merge(score: 80, ai_status: "scored", would_bid: true, requires_certificate: "no"))
+        create(:tender, within.merge(score: 75, ai_status: "scored", would_bid: true, requires_certificate: "unknown"))
+        create(:tender, within.merge(score: 30, ai_status: "scored", would_bid: false))
+        create(:tender, within.merge(screening: "discarded", discard_reason: "excluded_term", matched_keywords: []))
+        create(:tender, created_at: Time.zone.parse("2026-12-01 06:45"), score: 90, ai_status: "scored", would_bid: true, requires_certificate: "no")
+
+        get panel_tenders_path(periodo: "7d")
+
+        body = response.body
+        expect(body).to include("Painel do teste", "14/01/2027 a 20/01/2027", "2 rodadas", "1 incompleta(s) ou com falha")
+        numbers = body[/aria-label="Números do teste".*?<\/section>/m].scan(%r{<dt>(.*?)</dt><dd class="mono">(\d+)</dd>}).to_h
+        expect(numbers).to eq("Total lido" => "1747", "Passaram nas palavras-chave" => "3", "Nota 60 ou mais" => "2",
+                              "Marquei \"disputaria\"" => "2", "Disputaria e não exige atestado" => "1")
+        expect(body).not_to match(/aprovad|reprovad|atingiu|critério/i)
+
+        get panel_tenders_path
+        expect(response.body).to include("01/12/2026 a 20/01/2027")
+        get panel_tenders_path(de: "2026-12-01", ate: "2026-12-01")
+        expect(response.body[/aria-label="Números do teste".*?<\/section>/m]).to include(%(<dt>Disputaria e não exige atestado</dt><dd class="mono">1</dd>))
+      end
+    end
+  end
+
   describe "Buscar agora" do
     before { sign_in admin }
 
