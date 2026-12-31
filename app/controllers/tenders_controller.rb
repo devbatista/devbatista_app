@@ -2,8 +2,7 @@
 # (para conferir se ele está errando), o detalhe com a análise e o painel do teste. O radar nunca cria
 # oportunidade sozinho: só o "Virar oportunidade", com confirmação.
 class TendersController < ApplicationController
-  DEADLINE_FILTERS = { "3" => "Encerra em até 3 dias", "7" => "Encerra em até 7 dias", "15" => "Encerra em até 15 dias",
-                       "30" => "Encerra em até 30 dias", "encerrado" => "Prazo encerrado" }.freeze
+  DEADLINE_FILTERS = Tender::DEADLINE_FILTERS
   SCORE_FILTERS = { "0" => "Qualquer nota", "40" => "Nota 40 ou mais", "60" => "Nota 60 ou mais", "70" => "Nota 70 ou mais", "80" => "Nota 80 ou mais" }.freeze
   PANEL_PERIODS = { "7d" => "Últimos 7 dias", "30d" => "Últimos 30 dias", "mes" => "Este mês", "tudo" => "Desde a 1ª rodada" }.freeze
 
@@ -19,10 +18,10 @@ class TendersController < ApplicationController
     @states = scope.where.not(state: nil).distinct.order(:state).pluck(:state)
     scope = scope.where(status: params[:status]) if Tender.statuses.key?(params[:status])
     scope = scope.where(state: params[:uf]) if params[:uf].present?
-    scope = deadline_filter(scope)
+    scope = scope.deadline_filter(params[:prazo])
     @without_score = scope.without_score.count
     @min_score = (params[:nota_minima].presence || Setting[:tender_min_score]).to_i.clamp(0, 100)
-    scope = params[:nota] == "sem" ? scope.without_score : scope.where(score: @min_score..).or(scope.without_score)
+    scope = params[:nota] == "sem" ? scope.without_score : scope.min_score_or_unscored(@min_score)
     @tenders, @pager = paginate(scope.by_score)
   end
 
@@ -94,14 +93,6 @@ class TendersController < ApplicationController
     attrs[:requires_certificate] = attrs[:requires_certificate].presence if attrs.key?(:requires_certificate)
     attrs[:notes] = attrs[:notes].to_s.strip.presence if attrs.key?(:notes)
     attrs
-  end
-
-  def deadline_filter(scope)
-    case params[:prazo]
-    when "encerrado" then scope.where(proposals_close_at: ..Time.current)
-    when *DEADLINE_FILTERS.keys then scope.where(proposals_close_at: Time.current..params[:prazo].to_i.days.from_now.end_of_day)
-    else scope
-    end
   end
 
   def custom_period?

@@ -55,6 +55,36 @@ class TenderScoring
   PROMPT
 
   Result = Data.define(:status, :error)
+  # Nota dada pelo Claude no MCP (dar_nota_licitacao), sem custo de API.
+  MCP_MODEL = "Claude pelo MCP".freeze
+
+  # Motivo em português se a nota não vale, ou nil. Serve à resposta da API e à nota pelo MCP: campos
+  # obrigatórios, notas inteiras dentro de cada escala, textos preenchidos e descarte com motivo.
+  def self.validation_error(data)
+    missing = SCHEMA[:required] - data.keys
+    return "faltou #{missing.join(', ')}" if missing.any?
+
+    SCALES.each { |key, max| return "#{key} fora de 0 a #{max}" unless data[key].is_a?(Integer) && data[key].between?(0, max) }
+    %w[justificativa ponto_de_atencao].each { |key| return "#{key} vazio" unless data[key].is_a?(String) && data[key].strip.present? }
+    return "descartar não é sim/não" unless [ true, false ].include?(data["descartar"])
+    return "motivo de descarte desconhecido" unless data["motivo_descarte"].nil? || DISCARD_REASONS.key?(data["motivo_descarte"])
+    return "descartar sem motivo" if data["descartar"] && data["motivo_descarte"].nil?
+
+    nil
+  end
+
+  # Grava a nota validada: as parciais, o total somado aqui, os textos e o descarte sugerido (que manda a
+  # dispensa para Descartadas pelo filtro).
+  def self.save!(tender, data, model:, cost: nil, now: Time.current)
+    partials = COLUMNS.to_h { |key, column| [ column, data[key] ] }
+    tender.update!(partials.merge(
+      ai_status: "scored", ai_error: nil, score: SCALES.keys.sum { |key| data[key] },
+      ai_justification: data["justificativa"].strip.first(TEXT_LIMIT), ai_attention: data["ponto_de_atencao"].strip.first(TEXT_LIMIT),
+      ai_discard: data["descartar"], ai_discard_reason: data["descartar"] ? data["motivo_descarte"] : nil,
+      ai_model: model, ai_scored_at: now, ai_cost_usd: cost, ai_content_digest: tender.content_digest
+    ))
+    tender.apply_ai_discard!
+  end
 
   # client: para os testes (um objeto com beta.messages.create); por padrão, o da gem anthropic com
   # a chave do painel.
@@ -140,18 +170,7 @@ class TenderScoring
     data = JSON.parse(text)
     return invalid("não é um objeto") unless data.is_a?(Hash)
 
-    missing = SCHEMA[:required] - data.keys
-    return invalid("faltou #{missing.join(', ')}") if missing.any?
-
-    SCALES.each do |key, max|
-      return invalid("#{key} fora de 0 a #{max}") unless data[key].is_a?(Integer) && data[key].between?(0, max)
-    end
-    %w[justificativa ponto_de_atencao].each { |key| return invalid("#{key} vazio") unless data[key].is_a?(String) && data[key].strip.present? }
-    return invalid("descartar não é sim/não") unless [ true, false ].include?(data["descartar"])
-    return invalid("motivo de descarte desconhecido") unless data["motivo_descarte"].nil? || DISCARD_REASONS.key?(data["motivo_descarte"])
-    return invalid("descartar sem motivo") if data["descartar"] && data["motivo_descarte"].nil?
-
-    data
+    (error = self.class.validation_error(data)) ? invalid(error) : data
   rescue JSON::ParserError
     invalid("JSON malformado")
   end
@@ -162,14 +181,7 @@ class TenderScoring
   end
 
   def save_score(tender, data, model, cost)
-    partials = COLUMNS.to_h { |key, column| [ column, data[key] ] }
-    tender.update!(partials.merge(
-      ai_status: "scored", ai_error: nil, score: SCALES.keys.sum { |key| data[key] },
-      ai_justification: data["justificativa"].strip.first(TEXT_LIMIT), ai_attention: data["ponto_de_atencao"].strip.first(TEXT_LIMIT),
-      ai_discard: data["descartar"], ai_discard_reason: data["descartar"] ? data["motivo_descarte"] : nil,
-      ai_model: model.presence || @setting.model, ai_scored_at: @now, ai_cost_usd: cost, ai_content_digest: tender.content_digest
-    ))
-    tender.apply_ai_discard!
+    self.class.save!(tender, data, model: model.presence || @setting.model, cost: cost, now: @now)
     Result.new(status: "scored", error: nil)
   end
 

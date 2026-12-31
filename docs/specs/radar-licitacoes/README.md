@@ -162,6 +162,10 @@ Variáveis: 1 data da busca (04/01/2027) · 2 situação (incompleta, ou com fal
 
 Se houver dispensa nova e a rodada também ficar incompleta, vão os dois templates; o e-mail é um só.
 
+## Pelo MCP
+
+O Claude consulta e analisa o radar pelo [MCP do Admin](../mcp-comercial/README.md#radar-de-licitações): `buscar_licitacoes`, `ver_licitacao`, `radar_resumo`, `analisar_licitacao`, `descartar_licitacao`, `reabrir_licitacao`, `virar_oportunidade` e `dar_nota_licitacao`. A nota pelo MCP usa a mesma validação e a mesma gravação da nota pela API e aparece como "Claude pelo MCP", sem custo de API e fora do limite diário. A regra de "nota sem ferramentas" vale para a nota pela API; no MCP o risco do texto de terceiros foi aceito, com as defesas descritas lá.
+
 ## Modelo de dados
 
 | Tabela | Conteúdo |
