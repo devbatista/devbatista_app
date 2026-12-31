@@ -7,10 +7,6 @@
 # da descoberta do OAuth (Mcp::Metadata) no WWW-Authenticate.
 module Mcp
   class Endpoint
-    # A ordem importa. Em 30/12/2026 o claude.ai recebia o tools/list inteiro (39 tools, 53 KB) mas só
-    # guardava as 31 primeiras (44,5 KB): as do fim sumiam do conector, sem erro. Por isso as visitas do site
-    # (as maiores, 9 KB) ficam por último, depois do Comercial, dos agentes e do radar. Se a causa for
-    # tamanho, só elas ficam de fora até o tools/list inteiro caber; ver spec/requests/mcp_spec.rb.
     TOOLS = [
       Tools::OpcoesComerciais,
       Tools::BuscarEmpresas,
@@ -96,8 +92,18 @@ module Mcp
     end
 
     def self.server
-      MCP::Server.new(name: "admin-devbatista", title: "Admin DevBatista", version: "1.0.0",
+      MCP::Server.new(name: "admin-devbatista", title: "Admin DevBatista", version: VERSION,
                       instructions: INSTRUCTIONS, tools: TOOLS)
     end
+
+    # Versão do servidor no initialize: 1.0.0 mais um resumo das definições das tools (nome, título,
+    # descrição, parâmetros e anotações). Qualquer mudança no catálogo muda a versão, para o cliente que
+    # guarda a lista pela versão buscar a nova. Em 30/12/2026 o claude.ai seguiu com a lista antiga
+    # (31 tools, sem as do radar) mesmo depois de reconectar, até um novo deploy mudar o tools/list.
+    def self.version(tools = TOOLS)
+      "1.0.0+#{Digest::SHA256.hexdigest(JSON.generate(tools.map(&:to_h)))[0, 8]}"
+    end
+
+    VERSION = version
   end
 end
