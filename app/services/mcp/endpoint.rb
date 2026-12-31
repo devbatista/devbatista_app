@@ -7,6 +7,10 @@
 # da descoberta do OAuth (Mcp::Metadata) no WWW-Authenticate.
 module Mcp
   class Endpoint
+    # A ordem importa. Em 30/12/2026 o claude.ai recebia o tools/list inteiro (39 tools, 53 KB) mas só
+    # guardava as 31 primeiras (44,5 KB): as do fim sumiam do conector, sem erro. Por isso as visitas do site
+    # (as maiores, 9 KB) ficam por último, depois do Comercial, dos agentes e do radar. Se a causa for
+    # tamanho, só elas ficam de fora até o tools/list inteiro caber; ver spec/requests/mcp_spec.rb.
     TOOLS = [
       Tools::OpcoesComerciais,
       Tools::BuscarEmpresas,
@@ -36,9 +40,6 @@ module Mcp
       Tools::RegistrarEvento,
       Tools::LerPendencias,
       Tools::ConcluirPendencia,
-      Tools::VisitasResumo,
-      Tools::VisitasPorDimensao,
-      Tools::AcessosIa,
       Tools::BuscarLicitacoes,
       Tools::VerLicitacao,
       Tools::RadarResumo,
@@ -46,7 +47,10 @@ module Mcp
       Tools::DescartarLicitacao,
       Tools::ReabrirLicitacao,
       Tools::VirarOportunidade,
-      Tools::DarNotaLicitacao
+      Tools::DarNotaLicitacao,
+      Tools::VisitasResumo,
+      Tools::VisitasPorDimensao,
+      Tools::AcessosIa
     ].freeze
 
     INSTRUCTIONS = <<~TEXT.squish
